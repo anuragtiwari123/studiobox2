@@ -10,12 +10,8 @@ window.StudioBoxConfig = Object.freeze({
     content: '',
     default: ''
   },
-  // The key ID is public; the Razorpay secret belongs in Firebase Secret Manager.
-  // Functions authenticate Firebase tokens and verify payment signatures server-side.
+  // The key ID is public; Cloudflare Worker secrets hold payment credentials server-side.
   razorpayKeyId: 'rzp_live_U8G6bYhVSVOIiN',
-  razorpayOrderEndpoint: 'https://asia-south1-studiobox-ea9e8.cloudfunctions.net/razorpayCreateOrder',
-  razorpayVerifyEndpoint: 'https://asia-south1-studiobox-ea9e8.cloudfunctions.net/razorpayVerifyPayment',
-  razorpayStatusEndpoint: 'https://asia-south1-studiobox-ea9e8.cloudfunctions.net/razorpaySubscriptionStatus',
   aiCreditEndpoint: 'https://asia-south1-studiobox-ea9e8.cloudfunctions.net/consumeAICredit',
   // Optional HTTPS destinations; blank values use contextual search links.
   affiliateLinks: {

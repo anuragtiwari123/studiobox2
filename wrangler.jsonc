@@ -3,9 +3,13 @@
   "name": "bold-dream-0db0",
   "main": "./src/index.js",
   "compatibility_date": "2026-12-05",
+  "vars": {
+    "FIREBASE_API_KEY": "AIzaSyAfUm6qlm6oGR-VaT1BEcFZFe-eKiNIUSE",
+    "FIREBASE_PROJECT_ID": "studiobox-ea9e8"
+  },
   "assets": {
     "directory": ".",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/gemini"]
+    "run_worker_first": ["/api/*"]
   }
 }

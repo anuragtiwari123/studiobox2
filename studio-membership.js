@@ -1,6 +1,11 @@
 (function () {
   const FREE_DAILY_CREDITS = 5;
   const STORAGE_PREFIX = 'StudioBox-membership-v1:';
+  const RAZORPAY_WORKER_ENDPOINTS = Object.freeze({
+    createOrder: '/api/razorpay/create-order',
+    verifyPayment: '/api/razorpay/verify-payment',
+    subscriptionStatus: '/api/razorpay/subscription-status'
+  });
   const plans = {
     monthly: { name: 'Pro Monthly', label: '₹99 / month' },
     yearly: { name: 'Pro Yearly', label: '₹499 / year' }
@@ -134,13 +139,12 @@
     verifiedPro = false;
     verifiedPlan = 'Free';
     renderMembership();
-    const endpoint = window.StudioBoxConfig?.razorpayStatusEndpoint;
-    if (!user.uid || user.uid === 'guest' || !validEndpoint(endpoint)) return;
+    if (!user.uid || user.uid === 'guest') return;
     try {
       const getIdToken = window.StudioBoxAuth?.getIdToken;
       const token = typeof getIdToken === 'function' ? await getIdToken() : '';
       if (!token || requestId !== subscriptionRequestId) return;
-      const status = await authorizedRequest(endpoint, {}, token);
+      const status = await authorizedRequest(RAZORPAY_WORKER_ENDPOINTS.subscriptionStatus, {}, token);
       if (requestId !== subscriptionRequestId) return;
       verifiedPro = status.verified === true && status.isPro === true;
       verifiedPlan = verifiedPro ? status.plan || 'Pro' : 'Free';
@@ -296,9 +300,6 @@
     if (!/^rzp_(test|live)_[A-Za-z0-9]+$/.test(String(config.razorpayKeyId || '')) || config.razorpayKeyId === 'rzp_test_YOUR_KEY_ID') {
       return setStatus('proCheckoutStatus', 'Set a valid Razorpay key ID in site-config.js before checkout.', true);
     }
-    if (!validEndpoint(config.razorpayOrderEndpoint) || !validEndpoint(config.razorpayVerifyEndpoint) || !validEndpoint(config.razorpayStatusEndpoint)) {
-      return setStatus('proCheckoutStatus', 'Checkout is not enabled yet. Configure authenticated order-creation, signature-verification, and subscription-status endpoints in site-config.js first.', true);
-    }
     const getIdToken = window.StudioBoxAuth?.getIdToken;
     if (typeof getIdToken !== 'function') {
       return setStatus('proCheckoutStatus', 'Could not access a signed-in session. Please refresh and try again.', true);
@@ -307,13 +308,16 @@
     try {
       const token = await getIdToken();
       if (!token) throw new Error('Your sign-in session has expired. Sign in again before checkout.');
-      const order = await authorizedRequest(config.razorpayOrderEndpoint, { planId }, token);
+      const order = await authorizedRequest(RAZORPAY_WORKER_ENDPOINTS.createOrder, { planId }, token);
       if (!order.orderId || !Number.isInteger(order.amount) || order.amount <= 0) {
         throw new Error('The order service returned an invalid order. No payment was started.');
       }
+      if (!order.keyId || order.keyId !== config.razorpayKeyId) {
+        throw new Error('The checkout key does not match the secure order service. No payment was started.');
+      }
       await loadRazorpay();
       const checkout = new window.Razorpay({
-        key: config.razorpayKeyId,
+        key: order.keyId,
         amount: order.amount,
         currency: order.currency || 'INR',
         name: 'StudioBox',
@@ -323,7 +327,11 @@
           setStatus('proCheckoutStatus', 'Payment received. Verifying securely…');
           try {
             const currentToken = await getIdToken();
-            const verified = await authorizedRequest(config.razorpayVerifyEndpoint, { planId, orderId: order.orderId, payment }, currentToken);
+            const verified = await authorizedRequest(RAZORPAY_WORKER_ENDPOINTS.verifyPayment, {
+              planId,
+              orderId: order.orderId,
+              payment
+            }, currentToken);
             if (verified.verified !== true || verified.isPro !== true) {
               throw new Error('The payment could not be verified. Pro access has not been enabled.');
             }
