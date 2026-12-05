@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Create a QR code with the StudioBox QR code generator widget and scan it to check before sharing.">
+  <meta name="robots" content="noindex,follow">
+  <meta name="theme-color" content="#16a34a">
+  <title>QR Code Generator Widget | StudioBox</title>
+  <style>
+    :root { color-scheme: light; font-family: Arial, sans-serif; color: #17231b; background: #f4f7f2; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 14px; }
+    .widget { max-width: 420px; margin: 0 auto; padding: 18px; border: 1px solid #e2e8e1; border-radius: 16px; background: #fff; box-shadow: 0 8px 24px #17231b0d; }
+    h1 { margin: 0 0 6px; font-size: 20px; }
+    .intro { margin: 0 0 14px; color: #64746a; font-size: 13px; line-height: 1.5; }
+    label { display: block; margin: 10px 0 6px; font-size: 13px; font-weight: 700; }
+    textarea { display: block; width: 100%; min-height: 68px; resize: vertical; padding: 10px; border: 1px solid #d5dfd5; border-radius: 9px; color: inherit; font: 14px/1.4 Arial, sans-serif; }
+    button, .download { display: inline-flex; min-height: 40px; align-items: center; justify-content: center; margin-top: 12px; padding: 9px 13px; border: 0; border-radius: 9px; background: #16a34a; color: #fff; font: 700 13px Arial, sans-serif; text-decoration: none; cursor: pointer; }
+    button:hover, .download:hover { background: #15803d; }
+    button:disabled { opacity: .65; cursor: wait; }
+    .qr-output { display: grid; min-height: 0; place-items: center; margin-top: 14px; }
+    .qr-output:not(:empty) { min-height: 220px; padding: 10px; border: 1px solid #e2e8e1; border-radius: 12px; background: #fff; }
+    .qr-output canvas, .qr-output img { display: block; max-width: 100%; height: auto; }
+    .status { min-height: 18px; margin: 8px 0 0; color: #64746a; font-size: 12px; }
+  </style>
+  <link rel="canonical" href="https://studiobox.in/widgets/qr-code-generator.html">
+</head>
+<body>
+  <main class="widget">
+    <h1>QR Code Generator</h1>
+    <p class="intro">Create a QR code for a website, message, or other text.</p>
+    <form id="qrForm">
+      <label for="qrValue">Website, link, or text</label>
+      <textarea id="qrValue" maxlength="1800" required placeholder="https://example.com"></textarea>
+      <button id="generateQr" type="submit">Generate QR Code</button>
+    </form>
+    <div class="qr-output" id="qrOutput" aria-live="polite"></div>
+    <a class="download" id="downloadQr" download="StudioBox-qr.png" hidden>Download PNG</a>
+    <p class="status" id="qrStatus" role="status"></p>
+  </main>
+  <script>
+    let qrLibraryPromise;
+    function ensureQrLibrary() {
+      if (window.QRCode) return Promise.resolve(window.QRCode);
+      if (!qrLibraryPromise) {
+        qrLibraryPromise = new Promise((resolve, reject) => {
+          const script = document.createElement('script');
+          script.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';
+          script.async = true;
+          script.onload = () => window.QRCode
+            ? resolve(window.QRCode)
+            : reject(new Error('The QR code library loaded without its API.'));
+          script.onerror = () => reject(new Error('Could not load the QR code library. Check your internet connection.'));
+          document.head.appendChild(script);
+        }).catch(error => {
+          qrLibraryPromise = null;
+          throw error;
+        });
+      }
+      return qrLibraryPromise;
+    }
+
+    document.getElementById('qrForm').addEventListener('submit', async event => {
+      event.preventDefault();
+      const value = document.getElementById('qrValue').value.trim();
+      const button = document.getElementById('generateQr');
+      const output = document.getElementById('qrOutput');
+      const download = document.getElementById('downloadQr');
+      const status = document.getElementById('qrStatus');
+      if (!value) {
+        status.textContent = 'Enter a website, link, or some text.';
+        return;
+      }
+      button.disabled = true;
+      download.hidden = true;
+      status.textContent = 'Loading QR generator…';
+      output.replaceChildren();
+      try {
+        const QRCode = await ensureQrLibrary();
+        new QRCode(output, { text: value, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M });
+        const canvas = output.querySelector('canvas');
+        const image = output.querySelector('img');
+        if (image) image.alt = 'Generated QR code';
+        const imageUrl = canvas?.toDataURL('image/png') || image?.src;
+        if (!imageUrl) throw new Error('The QR code could not be rendered in this browser.');
+        download.href = imageUrl;
+        download.hidden = false;
+        status.textContent = 'QR code is ready.';
+      } catch (error) {
+        output.replaceChildren();
+        status.textContent = error.message || 'Could not create the QR code.';
+      } finally {
+        button.disabled = false;
+      }
+    });
+  </script>
+  <footer class="site-footer" aria-label="Legal information"><a href="../about.html">About</a> ? <a href="../contact.html">Contact</a> ? <a href="../privacy-policy.html">Privacy Policy</a> ? <a href="../terms.html">Terms</a></footer>
+</body>
+</html>

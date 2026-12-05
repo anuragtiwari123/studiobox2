@@ -1,0 +1,8 @@
+/.assetsignore
+/.firebaserc
+/firebase.json
+/firestore.rules
+/functions/
+/node_modules/
+/src/
+/wrangler.jsonc

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Use this free age calculator widget to calculate an exact age in years, months, and days for any selected date.">
+  <meta name="robots" content="noindex,follow">
+  <meta name="theme-color" content="#16a34a">
+  <title>Age Calculator Widget | StudioBox</title>
+  <style>
+    :root { color-scheme: light; font-family: Arial, sans-serif; color: #17231b; background: #f4f7f2; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 14px; }
+    .widget { max-width: 420px; margin: 0 auto; padding: 18px; border: 1px solid #e2e8e1; border-radius: 16px; background: #fff; box-shadow: 0 8px 24px #17231b0d; }
+    h1 { margin: 0 0 6px; font-size: 20px; }
+    .intro { margin: 0 0 16px; color: #64746a; font-size: 13px; line-height: 1.5; }
+    label { display: block; margin: 12px 0 6px; font-size: 13px; font-weight: 700; }
+    input { width: 100%; min-height: 42px; padding: 9px 10px; border: 1px solid #d5dfd5; border-radius: 9px; color: inherit; font: inherit; }
+    button { width: 100%; min-height: 42px; margin-top: 16px; border: 0; border-radius: 9px; background: #16a34a; color: #fff; font: 700 14px Arial, sans-serif; cursor: pointer; }
+    button:hover { background: #15803d; }
+    .result { min-height: 24px; margin: 14px 0 0; font-size: 15px; font-weight: 700; }
+    .status { min-height: 18px; margin: 5px 0 0; color: #64746a; font-size: 12px; }
+  </style>
+  <link rel="canonical" href="https://studiobox.in/widgets/age-calculator.html">
+</head>
+<body>
+  <main class="widget">
+    <h1>Age Calculator</h1>
+    <p class="intro">Calculate your age in years, months, and days.</p>
+    <form id="ageForm">
+      <label for="birthDate">Date of birth</label>
+      <input id="birthDate" type="date" required>
+      <label for="ageAsOf">Calculate age on</label>
+      <input id="ageAsOf" type="date">
+      <button type="submit">Calculate Age</button>
+    </form>
+    <p class="result" id="ageResult" aria-live="polite"></p>
+    <p class="status" id="ageStatus" role="status"></p>
+  </main>
+  <script>
+    const today = new Date();
+    const localDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    document.getElementById('ageAsOf').value = localDate;
+
+    document.getElementById('ageForm').addEventListener('submit', event => {
+      event.preventDefault();
+      const birthText = document.getElementById('birthDate').value;
+      const asOfText = document.getElementById('ageAsOf').value;
+      const status = document.getElementById('ageStatus');
+      const result = document.getElementById('ageResult');
+      if (!birthText) {
+        status.textContent = 'Choose your date of birth.';
+        result.textContent = '';
+        return;
+      }
+      const birth = new Date(`${birthText}T00:00:00`);
+      const asOf = asOfText ? new Date(`${asOfText}T00:00:00`) : new Date();
+      asOf.setHours(0, 0, 0, 0);
+      if (Number.isNaN(birth.valueOf()) || Number.isNaN(asOf.valueOf()) || asOf < birth) {
+        status.textContent = 'Choose a valid date on or after your birth date.';
+        result.textContent = '';
+        return;
+      }
+      let years = asOf.getFullYear() - birth.getFullYear();
+      let months = asOf.getMonth() - birth.getMonth();
+      let days = asOf.getDate() - birth.getDate();
+      if (days < 0) {
+        months -= 1;
+        days += new Date(asOf.getFullYear(), asOf.getMonth(), 0).getDate();
+      }
+      if (months < 0) {
+        years -= 1;
+        months += 12;
+      }
+      result.textContent = `${years} years, ${months} months, ${days} days`;
+      status.textContent = 'Age calculated.';
+    });
+  </script>
+  <footer class="site-footer" aria-label="Legal information"><a href="../about.html">About</a> ? <a href="../contact.html">Contact</a> ? <a href="../privacy-policy.html">Privacy Policy</a> ? <a href="../terms.html">Terms</a></footer>
+</body>
+</html>
