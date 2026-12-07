@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Sign in to StudioBox with Google or a secure email sign-in link.">
+  <meta name="description" content="Sign in to StudioBox with your email and password, Google, or a secure email sign-in link.">
   <meta name="robots" content="noindex,follow">
   <meta name="theme-color" content="#141712">
   <title>Sign In | StudioBox</title>
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="StudioBox">
   <meta property="og:title" content="Sign In | StudioBox">
-  <meta property="og:description" content="Sign in to StudioBox with Google or a secure email sign-in link.">
+  <meta property="og:description" content="Sign in to StudioBox with your email and password, Google, or a secure email sign-in link.">
   <meta name="twitter:card" content="summary">
   <script src="site-config.js" defer></script>
   <script src="seo.js" defer></script>
@@ -49,14 +49,20 @@
       <div class="auth-wrap">
         <a class="back-link" href="index.html">← Back to StudioBox</a>
         <h2 class="auth-heading" id="loginTitle">Welcome back</h2>
-        <p class="auth-description">Sign in to your StudioBox workspace with a secure email link. No password needed.</p>
+        <p class="auth-description">Sign in with your email and password, Google, or a secure sign-in link.</p>
         <div class="auth-card">
           <button class="google-button" type="button" data-google-signin><span class="google-g" aria-hidden="true">G</span>Continue with Google</button>
           <div class="divider">OR CONTINUE WITH EMAIL</div>
           <form data-auth-form data-auth-mode="login">
             <div class="field"><label for="authIdentifier">Email address</label><input class="input" name="identifier" id="authIdentifier" type="email" autocomplete="email" placeholder="name@example.com" required></div>
-            <button class="button" type="button" data-send-otp>Email me a sign-in link</button>
-            <p class="email-link-note">We'll send a secure sign-in link to your inbox.</p>
+            <div class="field"><label for="authPassword">Password</label><input class="input" name="password" id="authPassword" type="password" autocomplete="current-password" required></div>
+            <label class="remember-row"><input type="checkbox" name="rememberMe" checked> Keep me signed in on this device</label>
+            <label class="notifications-row"><input type="checkbox" name="loginNotifications"> Show a welcome notification after sign-in</label>
+            <button class="button" type="submit" data-password-submit>Sign in</button>
+            <div class="auth-secondary-links"><a href="forgot-password.html">Forgot password?</a></div>
+            <div class="divider">OR</div>
+            <button class="google-button" type="button" data-send-otp>Email me a sign-in link</button>
+            <p class="email-link-note">Prefer no password? We'll send a secure sign-in link.</p>
             <p data-auth-message class="tool-status" aria-live="polite"></p>
           </form>
           <p>New to StudioBox? <a href="signup.html">Create an account</a></p>

@@ -57,6 +57,8 @@ body { min-height: 100vh; margin: 0; background: var(--login-page); color: var(-
 .terms-checkbox:checked { border-color: var(--login-lime); background: var(--login-lime); }
 .terms-checkbox:checked::after { position: absolute; top: 0; left: 4px; width: 5px; height: 9px; border: solid #0f170a; border-width: 0 2px 2px 0; content: ""; transform: rotate(45deg); }
 .terms-checkbox:focus-visible { outline: 3px solid #8ce62e35; outline-offset: 2px; }
+.remember-row, .notifications-row { display: flex; align-items: center; gap: 9px; margin: 0 0 15px; color: var(--login-muted); font-size: 12px; }
+.remember-row input, .notifications-row input { width: 16px; height: 16px; accent-color: var(--login-lime); }
 .auth-card .button { width: 100%; min-height: 47px; margin-top: 2px; border: 0; border-radius: 9px; background: var(--login-lime); color: #0f170a; font: 700 13px "Space Grotesk", sans-serif; }
 .auth-card .button:hover { background: #7ed126; }
 .auth-card .button:disabled { opacity: .65; cursor: wait; }

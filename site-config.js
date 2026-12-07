@@ -12,7 +12,6 @@ window.StudioBoxConfig = Object.freeze({
   },
   // The key ID is public; Cloudflare Worker secrets hold payment credentials server-side.
   razorpayKeyId: 'rzp_live_U8G6bYhVSVOIiN',
-  aiCreditEndpoint: 'https://asia-south1-studiobox-ea9e8.cloudfunctions.net/consumeAICredit',
   // Optional HTTPS destinations; blank values use contextual search links.
   affiliateLinks: {
     ringLight: '',

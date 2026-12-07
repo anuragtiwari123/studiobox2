@@ -5,8 +5,14 @@ import {
   isSignInWithEmailLink,
   onAuthStateChanged,
   sendSignInLinkToEmail,
+  sendPasswordResetEmail,
   signInWithEmailLink,
+  signInWithEmailAndPassword,
   signInWithPopup,
+  createUserWithEmailAndPassword,
+  setPersistence,
+  browserLocalPersistence,
+  browserSessionPersistence,
   signOut,
   updateProfile
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
@@ -28,12 +34,102 @@ window.StudioBoxAuth = {
 };
 const pendingEmailKey = 'studiobox.firebase.emailForSignIn';
 const pendingNameKey = 'studiobox.firebase.nameForSignIn';
+const loginNotificationKey = 'studiobox.loginNotifications';
 
 function setAuthMessage(form, message, isError = false) {
   const node = form?.querySelector('[data-auth-message]');
   if (!node) return;
   node.textContent = message;
   node.classList.toggle('error', isError);
+}
+
+function friendlyAuthError(error) {
+  const messages = {
+    'auth/email-already-in-use': 'An account already uses this email. Sign in instead.',
+    'auth/invalid-credential': 'That email or password does not match. Check them and try again.',
+    'auth/invalid-email': 'Enter a valid email address.',
+    'auth/weak-password': 'Choose a password with at least 8 characters.',
+    'auth/too-many-requests': 'Too many attempts. Wait a little and try again.',
+    'auth/network-request-failed': 'Could not connect. Check your internet and try again.',
+    'auth/operation-not-allowed': 'Email and password sign-in is not enabled yet. Contact StudioBox support.',
+    'auth/user-disabled': 'This account is currently disabled. Contact StudioBox support.'
+  };
+  return messages[error?.code] || 'We could not complete that. Check your details and try again.';
+}
+
+function redirectAfterAuth() {
+  const target = new URLSearchParams(window.location.search).get('return') || 'index.html';
+  let destination;
+  try {
+    destination = new URL(target, window.location.href);
+  } catch {
+    destination = new URL('index.html', window.location.href);
+  }
+  if (destination.origin !== window.location.origin) destination = new URL('index.html', window.location.href);
+  window.location.assign(destination.href);
+}
+
+function setupLoginNotifications(form) {
+  const control = form.querySelector('[name="loginNotifications"]');
+  if (!control) return;
+  try {
+    control.checked = localStorage.getItem(loginNotificationKey) === 'true'
+      && 'Notification' in window
+      && Notification.permission === 'granted';
+  } catch (error) {
+    console.warn('Could not read the StudioBox notification preference.', error);
+  }
+  control.addEventListener('change', async () => {
+    if (!control.checked) {
+      try {
+        localStorage.removeItem(loginNotificationKey);
+      } catch (error) {
+        console.warn('Could not save the StudioBox notification preference.', error);
+      }
+      return;
+    }
+    if (!('Notification' in window)) {
+      control.checked = false;
+      setAuthMessage(form, 'This browser does not support desktop notifications.', true);
+      return;
+    }
+    try {
+      const permission = Notification.permission === 'default'
+        ? await Notification.requestPermission()
+        : Notification.permission;
+      if (permission !== 'granted') {
+        control.checked = false;
+        setAuthMessage(form, 'Notifications were not allowed. You can still sign in normally.', true);
+        return;
+      }
+      localStorage.setItem(loginNotificationKey, 'true');
+      setAuthMessage(form, 'Welcome notifications are enabled on this device.');
+    } catch (error) {
+      console.warn('Could not enable StudioBox browser notifications.', error);
+      control.checked = false;
+      setAuthMessage(form, 'Could not enable notifications in this browser. You can still sign in normally.', true);
+    }
+  });
+}
+
+async function notifySuccessfulLogin() {
+  try {
+    if (
+      localStorage.getItem(loginNotificationKey) !== 'true'
+      || !('Notification' in window)
+      || Notification.permission !== 'granted'
+    ) return;
+    const options = {
+      body: 'You are signed in. Your workspace is ready.',
+      icon: new URL('pwa-icon-192.png', window.location.href).href,
+      tag: 'studiobox-login'
+    };
+    const registration = await navigator.serviceWorker?.ready;
+    if (registration?.showNotification) await registration.showNotification('Welcome to StudioBox', options);
+    else new Notification('Welcome to StudioBox', options);
+  } catch (error) {
+    console.warn('Could not show the StudioBox sign-in notification.', error);
+  }
 }
 
 function showIndexMessage(message, isError = false) {
@@ -111,7 +207,7 @@ function setupIndexAccount() {
   if (!document.getElementById('headerUser')) return;
   onAuthStateChanged(auth, renderIndexUser, error => {
     console.error('Could not read the StudioBox Firebase session.', error);
-    showIndexMessage(error.message || 'Could not restore your sign-in.', true);
+    showIndexMessage('Could not restore your sign-in. Check your connection and refresh the page.', true);
   });
   document.getElementById('headerLogoutButton')?.addEventListener('click', logout);
   document.getElementById('sidebarLogoutButton')?.addEventListener('click', logout);
@@ -144,6 +240,7 @@ async function completeEmailLinkSignIn() {
       await updateProfile(result.user, { displayName: pendingName });
       renderIndexUser(result.user);
     }
+    await notifySuccessfulLogin();
     try {
       localStorage.removeItem(pendingEmailKey);
       localStorage.removeItem(pendingNameKey);
@@ -154,7 +251,7 @@ async function completeEmailLinkSignIn() {
     window.history.replaceState({}, document.title, cleanUrl.pathname);
   } catch (error) {
     console.error('StudioBox email-link sign-in failed.', error);
-    showIndexMessage(error.message || 'This sign-in link could not be verified. Request a new link.', true);
+    showIndexMessage('This sign-in link could not be verified. Request a new link and try again.', true);
   }
 }
 
@@ -165,11 +262,7 @@ function setupEmailLinkForm(form) {
   const mode = form.dataset.authMode;
   const terms = form.querySelector('[name="acceptTerms"]');
   if (!emailInput || !sendButton) return;
-
-  form.addEventListener('submit', event => {
-    event.preventDefault();
-    sendButton.click();
-  });
+  setupLoginNotifications(form);
 
   sendButton.addEventListener('click', async () => {
     const email = emailInput.value.trim().toLowerCase();
@@ -207,10 +300,96 @@ function setupEmailLinkForm(form) {
       setAuthMessage(form, `Sign-in link sent to ${email}. Open it to finish signing in.`);
     } catch (error) {
       console.error('StudioBox could not send an email sign-in link.', error);
-      setAuthMessage(form, error.message || 'Could not send the sign-in link. Check your email and try again.', true);
+      setAuthMessage(form, friendlyAuthError(error), true);
     } finally {
       sendButton.disabled = false;
     }
+  });
+
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const passwordInput = form.querySelector('[name="password"]');
+    const nameInput = form.querySelector('[name="fullName"]');
+    const terms = form.querySelector('[name="acceptTerms"]');
+    const passwordButton = form.querySelector('[data-password-submit]');
+    const email = emailInput.value.trim().toLowerCase();
+    const password = passwordInput?.value || '';
+
+    if (mode === 'signup' && terms && !terms.checked) {
+      setAuthMessage(form, 'Accept the Terms of Service and Privacy Policy to create an account.', true);
+      terms.focus();
+      return;
+    }
+    if (mode === 'signup' && !nameInput?.value.trim()) {
+      setAuthMessage(form, 'Enter a username or name.', true);
+      nameInput?.focus();
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setAuthMessage(form, 'Enter a valid email address.', true);
+      emailInput.focus();
+      return;
+    }
+    if (password.length < 8) {
+      setAuthMessage(form, 'Use a password with at least 8 characters.', true);
+      passwordInput?.focus();
+      return;
+    }
+
+    if (passwordButton) passwordButton.disabled = true;
+    setAuthMessage(form, mode === 'signup' ? 'Creating your account…' : 'Signing you in…');
+    try {
+      const remember = form.querySelector('[name="rememberMe"]')?.checked !== false;
+      await setPersistence(auth, remember ? browserLocalPersistence : browserSessionPersistence);
+      if (mode === 'signup') {
+        const credential = await createUserWithEmailAndPassword(auth, email, password);
+        const username = nameInput.value.trim();
+        try {
+          await updateProfile(credential.user, { displayName: username });
+        } catch (error) {
+          console.error('StudioBox account was created, but its display name could not be saved.', error);
+        }
+      } else {
+        await signInWithEmailAndPassword(auth, email, password);
+      }
+      setAuthMessage(form, 'You are signed in. Opening StudioBox…');
+      await notifySuccessfulLogin();
+      redirectAfterAuth();
+    } catch (error) {
+      console.error('StudioBox email and password sign-in failed.', error);
+      setAuthMessage(form, friendlyAuthError(error), true);
+    } finally {
+      if (passwordButton) passwordButton.disabled = false;
+    }
+  });
+}
+
+function setupPasswordResetForm(form) {
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const emailInput = form.querySelector('[name="identifier"]');
+    const button = form.querySelector('button[type="submit"]');
+    const email = emailInput?.value.trim().toLowerCase() || '';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setAuthMessage(form, 'Enter a valid email address.', true);
+      emailInput?.focus();
+      return;
+    }
+
+    button.disabled = true;
+    setAuthMessage(form, 'Sending your password reset email…');
+    try {
+      await sendPasswordResetEmail(auth, email);
+    } catch (error) {
+      console.error('StudioBox password reset email could not be sent.', error);
+      if (error?.code !== 'auth/user-not-found') {
+        setAuthMessage(form, friendlyAuthError(error), true);
+        button.disabled = false;
+        return;
+      }
+    }
+    setAuthMessage(form, 'If an account uses this email, a password reset link is on its way.');
+    button.disabled = false;
   });
 }
 
@@ -221,15 +400,17 @@ function setupGoogleSignIn(button) {
     setAuthMessage(form, 'Connecting to Google…');
     try {
       await signInWithPopup(auth, new GoogleAuthProvider());
+      await notifySuccessfulLogin();
       window.location.assign(new URL('index.html', window.location.href).href);
     } catch (error) {
       console.error('StudioBox Google sign-in failed.', error);
-      setAuthMessage(form, error.message || 'Google sign-in could not start. Try again.');
+      setAuthMessage(form, friendlyAuthError(error), true);
       button.disabled = false;
     }
   });
 }
 
 document.querySelectorAll('[data-auth-form]').forEach(setupEmailLinkForm);
+document.querySelectorAll('[data-password-reset-form]').forEach(setupPasswordResetForm);
 document.querySelectorAll('[data-google-signin]').forEach(setupGoogleSignIn);
 setupIndexAccount();

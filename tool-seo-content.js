@@ -51,14 +51,14 @@
       faqs: [['Does the formatter validate JSON?', 'Yes. Formatting and minifying require syntactically valid JSON.'], ['Does it check my API schema?', 'No. It checks JSON syntax, not whether fields match an application schema.'], ['Why does my JSON fail?', 'Common causes include missing commas, unmatched brackets, and invalid quotation marks.'], ['Is my JSON uploaded?', 'Formatting and validation run in the browser.']]
     },
     'json-to-csv': {
-      steps: ['Paste a valid JSON array whose items are objects.', 'Convert and review the generated rows and columns.', 'Copy the CSV text or download it as a .csv file.'],
-      guide: 'Prepare a valid JSON array with one object per record, such as a list of products, contacts, or results. Paste the complete array into the converter; a single object or a list of primitive values is not accepted. The tool builds columns from the keys it finds across all records, so later objects can add fields that were not present in the first. Missing or null values become empty cells, while nested objects and arrays are represented as JSON text in their cell. Quotes, commas, and line breaks are escaped using standard CSV quoting so spreadsheet applications can read them. Review the output before downloading, especially if fields contain multiline text or nested data. Formula-like text strings receive a leading apostrophe as a basic spreadsheet-safety measure; verify those cells if exact text preservation is important. Large arrays may take longer to parse. The conversion runs locally in the browser, but avoid using an untrusted shared device for private data. If you plan to import the file elsewhere, check whether that application expects comma or semicolon separators and which character encoding it supports; this converter creates comma-delimited CSV. The first object determines the initial column order, and newly encountered keys are appended in their first-seen order. Try a small sample first when the destination has strict import rules.',
-      faqs: [['What JSON shape is accepted?', 'Use a non-empty array of JSON objects. Each object becomes a row and its keys become columns.'], ['How are nested objects converted?', 'Nested objects and arrays are serialized as JSON text inside a CSV cell.'], ['What happens to missing fields?', 'A field missing from a row is exported as an empty cell.'], ['Is the JSON uploaded?', 'Parsing and CSV conversion run in your browser.']]
+      steps: ['Choose CSV to JSON or JSON to CSV, then paste text or upload a .csv/.json file.', 'Select the CSV delimiter and whether JSON output should be pretty-printed.', 'Review the live output, then copy it or download the converted file.'],
+      guide: 'Use CSV ↔ JSON Converter when you need to move tabular records between a spreadsheet-style file and structured JSON. Choose the conversion direction first, then paste text or select a .csv or .json file. For CSV input, the first row is treated as column headings. Pick comma, semicolon, or tab to match the source file; a wrong delimiter can make every record appear as one column. Quoted cells may contain delimiters, escaped quotation marks, or line breaks, and the parser reports unclosed quotes or inconsistent rows rather than silently accepting malformed input. CSV values are text, so numeric-looking fields remain strings in the JSON output; convert types deliberately if the receiving system requires numbers or booleans. Pretty printing uses two spaces to make JSON easier to inspect, while compact output can be more convenient for APIs. For JSON-to-CSV conversion, provide a non-empty array of objects. The converter creates a column for each key found, writes missing values as empty cells, and serializes nested values as JSON text inside a cell. Check the delimiter and review formulas or leading symbols before opening the CSV in spreadsheet software. Formula-like text is escaped defensively, which may add an apostrophe to some values. Compare a few rows with the source before importing data into another application, especially when values contain leading zeroes, dates, long identifiers, or embedded line breaks. Both directions run locally in the browser, and the file is not sent to StudioBox. Download the result only after checking that every heading and record is present and in the required order.',
+      faqs: [['Can I convert both directions?', 'Yes. Choose CSV to JSON or JSON to CSV in the mode selector.'], ['Which CSV delimiters are supported?', 'Comma, semicolon, and tab are available. Match the delimiter used by the source file.'], ['Can I upload a file?', 'Yes. Choose a .csv or .json file; the tool selects the matching conversion mode.'], ['Are my files sent to a server?', 'No. Parsing and conversion run locally in your browser.']]
     },
     'invoice-generator': {
-      steps: ['Enter the invoice number, sender, customer, and issue date.', 'Add line-item descriptions, quantities, prices, and an optional tax rate.', 'Generate the PDF, review its totals, then download it.'],
-      guide: 'Start with an invoice number that is unique in your own records, then enter the seller or business name and the customer name. Confirm the issue date and add a due date if you use one. Create a separate line for each service or product, keeping the description clear and entering a positive quantity with a non-negative unit price. Add more lines as needed, up to the tool limit, and select the currency code that matches your agreement. Enter a tax percentage only when appropriate; the preview updates the subtotal, tax, and total as you edit. Generate the PDF and inspect every field and calculation before sending it. This template is intentionally basic: it does not calculate jurisdiction-specific tax, add business addresses, or replace accounting software. Use Latin characters because the built-in PDF font does not support every writing system. The invoice is generated in your browser; confirm local invoicing and recordkeeping rules before relying on it. Use a consistent numbering system that fits your own records, and keep the original transaction details for bookkeeping. Check that the selected currency and decimal amounts match the quote or purchase agreement. If you need a tax invoice, verify required identifiers, addresses, tax breakdowns, and retention rules with the relevant authority or an accounting professional. Download and reopen the PDF before emailing it so you can catch missing or clipped text.',
-      faqs: [['Can I add multiple products or services?', 'Yes. Add up to 12 line items, each with a description, quantity, and unit price.'], ['Can I set tax and currency?', 'Choose INR, USD, EUR, or GBP and enter an optional tax rate from 0 to 100%.'], ['Does this provide tax advice?', 'No. It creates a basic invoice layout; verify tax calculations and local requirements yourself.'], ['Are invoice details uploaded?', 'PDF generation runs in your browser after the PDF library is available.']]
+      steps: ['Enter the company and client details, invoice dates, number, and currency.', 'Add line items with quantities, unit prices, and a GST/tax rate; set a discount and tax display.', 'Review the live A4 preview and choose Save as PDF in the browser print dialog.'],
+      guide: 'Create a clear invoice by entering the company and client names and addresses, a unique invoice number, the invoice date, and an optional due date. Add a separate row for each product or service. Enter a positive quantity, a unit price, and one of the available GST/tax rates: 0%, 5%, 12%, 18%, or 28%. The preview updates as you type, showing each line amount, subtotal, discount, taxable amount, tax split, and grand total. For Indian rupees, choose within-state CGST plus SGST or inter-state IGST; for USD and EUR, the preview shows total tax. Discounts can be a percentage or fixed amount and are distributed proportionally across taxable line items. Confirm that the discount does not exceed the subtotal, that the due date is not before the invoice date, and that your chosen tax treatment matches the transaction. The tool performs arithmetic only: it does not determine the legally correct GST rate, place of supply, registration details, tax identifiers, or mandatory invoice wording. Check current rules with a qualified tax professional or the relevant authority before issuing an invoice. When details are complete, choose Download PDF and select Save as PDF in your browser’s print dialog. The print layout is designed for A4 and contains the invoice preview rather than the application controls. Reopen the saved document and verify names, addresses, dates, quantities, rounding, and tax totals before sharing it. Invoice data stays in the browser and is not uploaded by this tool.',
+      faqs: [['Can each line have a different GST rate?', 'Yes. Choose 0%, 5%, 12%, 18%, or 28% on each line.'], ['How are CGST and SGST calculated?', 'For INR with within-state tax selected, the total GST is split evenly into CGST and SGST.'], ['How do I save the PDF?', 'Select Download PDF, then choose Save as PDF in your browser’s print dialog.'], ['Does the tool decide the correct GST rate?', 'No. Verify tax treatment and invoice requirements with an appropriate tax professional or authority.']]
     },
     'password-generator': {
       steps: ['Choose the desired password length.', 'Generate a password and check its characters.', 'Copy it directly into a trusted password manager.'],
@@ -72,8 +72,8 @@
     },
     'pdf-studio': {
       steps: ['Open PDF Studio and choose the operation you need.', 'Select a PDF and set relevant page, export, or annotation options.', 'Review the generated document and download only after checking it.'],
-      guide: 'Start by identifying the exact change needed: page organization, rotation, crop, resizing, watermark, numbering, text extraction, OCR, comparison, or export. Select the relevant workspace and load the source PDF from your device. Configure the operation carefully, especially page ranges, output dimensions, and annotation text. Run the operation and inspect the resulting pages for missing content, altered layout, and legibility. Some operations, such as compression, may rasterize pages or change selectable text; compare the exported result with the original before sharing it. PDF Studio supports common browser-based tasks but is not a PDF repair, redaction, password, or certified-signature service. Keep the source until the output meets your requirements.',
-      faqs: [['Does PDF Studio support page editing?', 'It can extract, reorder, remove, rotate, crop, resize, or add pages using the listed tools.'], ['Is OCR available?', 'English OCR and searchable PDF creation are available; accuracy depends on scan quality.'], ['Are PDFs uploaded?', 'PDF operations run locally; some libraries may load from a CDN when needed.'], ['Does it create certified signatures or redactions?', 'No. Typed signature stamps are visual marks and redaction is not provided.']]
+      guide: 'Load a local PDF to see page previews, then drag pages to reorder them or use the page actions to rotate, duplicate, delete, or insert a blank page. Crop with the on-page handles and review the resulting dimensions in PDF points, inches, and millimetres. You can place text or image stamps and draw black redaction boxes. Redacted pages are rasterized so covered text and vector content are removed; the affected page is no longer searchable. Resize presets include A4, A3, US Letter, and US Legal, and headers/footers support sequential Bates labels. Inspect each exported page before sharing. PDF Studio is not a PDF repair, password, or certified-signature service.',
+      faqs: [['Can I visually reorganize pages?', 'Yes. Drag page thumbnails to reorder, and use each card to rotate, duplicate, or remove a page.'], ['Are redactions permanent?', 'Redacted pages are rasterized with opaque black boxes, removing underlying text and vectors on those affected pages. Verify the exported file before sharing.'], ['Are PDFs uploaded?', 'PDF operations run locally; some rendering libraries load from a CDN when needed.'], ['Does it create certified signatures?', 'No. Typed or image signature stamps are visual marks, not certified digital signatures.']]
     },
     'qr-code-generator': {
       steps: ['Choose the type of information to encode.', 'Enter the link, text, Wi-Fi, or contact details and customize appearance.', 'Generate, scan-test, and download the QR image.'],
@@ -197,7 +197,80 @@
     }
   };
 
-  const commonGuide = 'Before you begin, confirm that the selected source or entered information is correct and suitable for the intended task. Keep an untouched copy when the operation changes or transforms your original. Work through the options one at a time so you can tell which setting affects the result. Use the preview and status details where available, then compare the output with the original and the requirements of the destination. Check dimensions, formatting, legibility, and completeness rather than relying on a filename or thumbnail alone. If something is wrong, return to the inputs, adjust the relevant option, and generate another copy. Download only after checking the result, give it a recognizable filename, and reopen it in a suitable viewer when compatibility matters. StudioBox is a utility, not a substitute for official instructions or professional review.';
+  Object.assign(pages, {
+    'ai-resume-tailor': {
+      steps: ['Choose the writing locale and paste the target job description.', 'Paste your current resume, removing personal details you do not want processed.', 'Review the tailored draft, verify every claim, and copy or download the text.'],
+      guide: 'This assistant drafts an ATS-friendly resume and cover letter from the job description and resume text you provide. It can reorganize truthful experience and surface relevant keywords, but it cannot verify your employment history or create qualifications. Review every date, title, metric, skill, and achievement against your records; remove anything inaccurate before applying. Resume and job text are sent to StudioBox AI for processing, so do not include sensitive information you do not need to share.',
+      faqs: [['Does the tool invent missing experience?', 'It is instructed not to. Check the draft and remove or correct any unsupported claim.'], ['Which English style can I select?', 'US, UK, Canadian, and European English options are available.'], ['Is my resume processed locally?', 'No. The text is sent to StudioBox AI; avoid entering unnecessary personal details.']]
+    },
+    'ai-meeting-actions': {
+      steps: ['Paste the meeting transcript and choose an output format.', 'Generate the summary, decisions, actions, or follow-up email.', 'Verify names, ownership, dates, and decisions before sharing.'],
+      guide: 'Use a transcript with clear speaker names when available. The AI separates stated decisions from proposals and marks missing owners or dates rather than assuming them, but transcription and summarization can still be wrong. Compare the output with the recording or meeting notes before sending a follow-up. Transcript text is sent to StudioBox AI; remove confidential or personal details you do not need processed.',
+      faqs: [['Can it create a follow-up email?', 'Yes. Choose the follow-up format and review the draft before sending.'], ['Will it assign owners and due dates?', 'Only when those details appear in the transcript; verify the result.'], ['Does the transcript stay on my device?', 'No. Transcript text is submitted to StudioBox AI for generation.']]
+    },
+    'ai-outreach-writer': {
+      steps: ['Add relevant prospect context and your product or value proposition.', 'Choose email or LinkedIn and a tone, then provide an optional call to action.', 'Review the draft for accuracy, consent, and applicable outreach rules.'],
+      guide: 'Provide only relevant details that you are allowed to use, then choose the channel and tone that fit the relationship. The writer produces a concise draft but cannot verify prospect details, legal requirements, or deliverability. Personalize the result, remove unsupported claims, and follow the recipient platform’s terms and applicable email, privacy, and anti-spam rules. The prompt is sent to StudioBox AI; do not include confidential customer data.',
+      faqs: [['Does it send messages automatically?', 'No. It generates draft text for you to review and send yourself.'], ['Can I choose the tone?', 'Yes. Direct, Friendly, and Executive tones are available.'], ['Is prospect information uploaded?', 'Prompt text is sent to StudioBox AI. Include only information you are permitted to share.']]
+    },
+    'subtitle-editor': {
+      steps: ['Upload an SRT, VTT, or text caption file.', 'Set a millisecond timing shift and choose SRT or WebVTT output.', 'Optionally translate, then check every cue and download the result.'],
+      guide: 'Timing shifts are applied to valid subtitle cue timestamps in your browser, with negative times clamped to zero. Check the first and last cues and confirm the captions still match the audio after editing. Optional translation sends subtitle text, not the uploaded file, to StudioBox AI; review names, idioms, and line breaks before publishing.',
+      faqs: [['Which caption formats are supported?', 'The editor accepts SRT, VTT, and plain-text files and exports SRT or WebVTT.'], ['Does shifting upload my file?', 'No. Local cleanup and timing edits happen in your browser.'], ['What is sent for translation?', 'Subtitle text is sent to StudioBox AI; the original file itself is not uploaded.']]
+    },
+    'sponsor-rate': {
+      steps: ['Choose a platform and enter expected views or impressions.', 'Select a currency and adjust the engagement multiplier.', 'Compare the estimated range with your audience, deliverables, and past campaigns.'],
+      guide: 'The calculator applies broad CPM planning ranges to your expected impressions and engagement multiplier. Sponsorship rates vary with audience location, niche, conversion history, exclusivity, rights, production effort, and negotiation; the estimate is not a quote or guaranteed market price. Use it as a discussion starting point and confirm all deliverables in writing.',
+      faqs: [['Are the rates guaranteed?', 'No. They are planning estimates, not quotes or guaranteed earnings.'], ['Can I choose a currency?', 'USD, EUR, GBP, CAD, and INR are supported.'], ['Does it upload channel analytics?', 'No. The calculation uses the values you enter locally.']]
+    },
+    'social-safe-zone': {
+      steps: ['Choose a platform format and enter any headline or supporting text.', 'Optionally select a background image and adjust the preview.', 'Keep important content inside the guide and download the PNG.'],
+      guide: 'The canvas shows common banner or vertical-video dimensions with an approximate safe-content zone. Platform crops, profile overlays, device layouts, and specifications can change, so consult the current platform guidance before publishing. The image preview and PNG export run in your browser.',
+      faqs: [['Are these official platform templates?', 'No. Safe zones are approximate visual guides; verify current specifications.'], ['Can I use my own background?', 'Yes. Select an image and position important text within the safe guide.'], ['Is the background image uploaded?', 'No. The preview is rendered locally in your browser.']]
+    },
+    'passport-photo': {
+      steps: ['Choose a photo and select the US, UK/EU, or Canadian preset.', 'Adjust horizontal and vertical alignment and zoom while checking the guides.', 'Review the crop and print sheet, then download the photo.'],
+      guide: 'Select a clear, front-facing photo and use the alignment guides to position the head within the selected crop. Presets provide common pixel dimensions and a 4 × 6 inch sheet layout; they do not guarantee official compliance, print scale, identity-photo acceptance, or correct background and lighting. Check the latest requirements from the destination authority, especially head size, expression, background, and print dimensions. Cropping and export happen in your browser.',
+      faqs: [['Which presets are available?', 'US passport, UK/EU visa, and Canadian passport photo dimensions are included.'], ['Does the print sheet guarantee physical size?', 'No. Printer scaling and paper settings affect dimensions; verify the final print.'], ['Are photos uploaded?', 'Photo processing and export run locally in your browser.']]
+    },
+    'exif-cleaner': {
+      steps: ['Choose a photo and select the output format.', 'Re-encode the image in the browser to remove embedded metadata.', 'Download the clean copy and inspect it before sharing.'],
+      guide: 'Re-encoding can remove common EXIF and GPS metadata while preserving the visible pixels and dimensions. It creates a new copy rather than editing the source. Check the output file and its metadata with a trusted viewer if privacy is important; this does not remove identifying information visible in the image itself.',
+      faqs: [['Does this remove GPS coordinates?', 'Re-encoding removes common embedded EXIF/GPS metadata from the exported copy.'], ['Does it blur or resize the photo?', 'The exported copy keeps the decoded pixel dimensions; visual content is re-encoded.'], ['Is my image sent to a server?', 'No. Image processing occurs locally in the browser.']]
+    },
+    'silence-remover': {
+      steps: ['Choose an audio file and set the silence threshold.', 'Set the minimum pause length and retained padding around cuts.', 'Listen through the exported WAV to catch clipped words or unnatural edits.'],
+      guide: 'Silence detection measures short audio windows and removes pauses that remain below your selected threshold for the minimum duration. Room tone, quiet speech, breaths, and music can be misclassified, so start with conservative settings and listen to the entire output. Processing and WAV export run in your browser.',
+      faqs: [['Can quiet speech be removed?', 'It can be mistaken for silence. Use a conservative threshold and listen to the output.'], ['Which output format is created?', 'The tool exports PCM WAV audio.'], ['Is audio uploaded?', 'Audio decoding and editing run locally in your browser.']]
+    },
+    'audio-normalizer': {
+      steps: ['Choose a podcast or voice recording.', 'Set an approximate RMS target and process the audio.', 'Listen to the output and check loudness with a standards-compliant meter.'],
+      guide: 'This browser workflow applies filtering, compression, and gain to create a more consistent voice track. Its −14 dBFS target is an RMS approximation, not standards-compliant LUFS or EBU R128 measurement. Check true peak and integrated loudness with a dedicated meter, listen for pumping or distortion, and keep the original recording.',
+      faqs: [['Does this guarantee −14 LUFS?', 'No. The target is approximate RMS, not LUFS metering.'], ['Can I undo the processing?', 'Keep the original file and compare it with the exported WAV.'], ['Is audio uploaded?', 'Processing runs locally in the browser.']]
+    },
+    'video-gif': {
+      steps: ['Choose a short video clip and set its start and end times.', 'Select frame rate and GIF or animated WebP output.', 'Preview the result and download it after checking size and playback.'],
+      guide: 'The converter renders frames from a short clip in your browser. Choose a brief segment and moderate frame rate to limit memory use and export size. GIF and animated WebP support varies among apps and browsers; reopen the downloaded file in its destination to confirm playback. The conversion does not upload the video.',
+      faqs: [['How long can the selected clip be?', 'The workspace limits the selected segment to eight seconds.'], ['Which formats are supported?', 'GIF and animated WebP are offered; compatibility varies by destination.'], ['Is the video uploaded?', 'Frames are rendered and encoded locally in your browser.']]
+    },
+    'global-invoice': {
+      steps: ['Enter seller, client, service, amount, and VAT or sales-tax rate.', 'Select currency and payment-fee estimate, then review the totals.', 'Copy the invoice text or print the clean preview and verify local tax requirements.'],
+      guide: 'The calculator estimates invoice totals and payment processing fees from the rates you enter. USD, EUR, GBP, CAD, and INR are supported; gateway rates are editable estimates and are not live processor quotes. Tax treatment, invoice wording, registration, and VAT or sales-tax rules depend on jurisdiction and transaction type. Confirm current requirements before issuing an invoice.',
+      faqs: [['Are Stripe and PayPal fees current quotes?', 'No. They are editable estimates; confirm the processor’s current rates.'], ['Can I use different tax rates?', 'Yes. Enter the applicable VAT or sales-tax percentage for your situation.'], ['Is invoice data uploaded?', 'The preview and calculations run in your browser.']]
+    },
+    'jwt-inspector': {
+      steps: ['Paste a JWT into the token field.', 'Decode the header and payload locally.', 'Treat the result as untrusted; decoding does not verify the signature.'],
+      guide: 'A JSON Web Token has encoded header, payload, and signature segments. This tool decodes the first two segments locally so you can inspect their contents; it does not verify the signature, validate issuer or audience, or establish that a token is authentic. Avoid pasting production credentials into shared devices and never share an active token.',
+      faqs: [['Does decoding verify a JWT?', 'No. Signature verification and claim validation are not performed.'], ['Is the token sent to a server?', 'No. Decoding happens locally in your browser.'], ['Can I use decoded claims as trusted data?', 'No. Treat all output as untrusted until verified by the issuing system.']]
+    },
+    'regex-cron': {
+      steps: ['Enter a JavaScript regular expression, flags, and test text.', 'Review matches and captured groups.', 'Optionally enter a five-field cron expression and check the explanation.'],
+      guide: 'The tester uses JavaScript regular-expression syntax and reports matches and capture groups. Invalid expressions are shown as errors rather than silently corrected. The cron explainer covers common five-field schedules, but scheduler dialects differ in day numbering and advanced syntax; validate the result against the system that will run it. Inputs are processed locally.',
+      faqs: [['Which regex syntax is used?', 'The tester uses the JavaScript RegExp engine.'], ['Does the cron tool support every scheduler?', 'No. It explains common five-field schedules; dialects can vary.'], ['Is my test text uploaded?', 'Regex and cron processing run locally in your browser.']]
+    }
+  });
+
+  const commonGuide = 'Before you begin, confirm that the selected source or entered information is correct and suitable for the intended task. Keep an untouched copy when the operation changes or transforms your original. Work through the options one at a time so you can tell which setting affects the result. Use the preview and status details where available, then compare the output with the original and the requirements of the destination. Check formatting, dimensions, legibility, and completeness rather than relying on a filename or thumbnail alone. If something is wrong, return to the inputs, adjust the relevant option, and generate another copy. Download only after checking the result, give it a recognizable filename, and reopen it in a suitable viewer when compatibility matters. StudioBox is a utility, not a substitute for official instructions or professional review.';
   const privacyCopy = 'Where supported, selected files and text are processed locally in your browser instead of being uploaded to StudioBox. Some tools need an internet connection to retrieve public information or load a model or library; those exceptions are described in the tool instructions.';
 
   function appendText(parent, tag, text) {
@@ -253,34 +326,61 @@
     if (!container || container.querySelector('.seo-guide')) return null;
     const content = suppliedContent || pages[slug] || pages[pageAliases[slug]] || createFallbackContent(container, heading, description);
     const safeSlug = slug.replace(/[^a-z0-9-]/gi, '-');
-    const section = document.createElement('article');
+    const section = document.createElement('details');
     section.className = 'seo-guide';
-    section.setAttribute('aria-labelledby', `seo-guide-title-${safeSlug}`);
-    appendText(section, 'h2', `How to Use ${heading}`).id = `seo-guide-title-${safeSlug}`;
+    const summary = appendText(section, 'summary', `How to Use & FAQ: ${heading}`);
+    summary.id = `seo-guide-title-${safeSlug}`;
+    section.setAttribute('aria-labelledby', summary.id);
+    const contentWrapper = document.createElement('div');
+    contentWrapper.className = 'seo-guide-content';
+    contentWrapper.setAttribute('itemscope', '');
+    contentWrapper.setAttribute('itemtype', 'https://schema.org/HowTo');
+    const title = appendText(contentWrapper, 'h2', `How to Use ${heading}`);
+    title.setAttribute('itemprop', 'name');
     const guideSteps = document.createElement('ol');
-    content.steps.forEach(step => appendText(guideSteps, 'li', step));
-    section.appendChild(guideSteps);
-    appendText(section, 'p', content.guide);
-    appendText(section, 'p', commonGuide);
+    content.steps.forEach(step => {
+      const stepElement = document.createElement('li');
+      stepElement.setAttribute('itemprop', 'step');
+      stepElement.setAttribute('itemscope', '');
+      stepElement.setAttribute('itemtype', 'https://schema.org/HowToStep');
+      appendText(stepElement, 'span', step).setAttribute('itemprop', 'text');
+      guideSteps.appendChild(stepElement);
+    });
+    contentWrapper.appendChild(guideSteps);
+    appendText(contentWrapper, 'p', content.guide);
+    appendText(contentWrapper, 'p', commonGuide);
 
     const features = document.createElement('section');
     features.className = 'seo-guide-features';
     appendText(features, 'h2', 'Key Features & Privacy');
     appendText(features, 'p', `${heading} is available in the StudioBox browser workspace. ${privacyCopy}`);
-    section.appendChild(features);
+    contentWrapper.appendChild(features);
 
     const faqSection = document.createElement('section');
     faqSection.className = 'seo-guide-faq';
+    faqSection.setAttribute('itemscope', '');
+    faqSection.setAttribute('itemtype', 'https://schema.org/FAQPage');
     appendText(faqSection, 'h2', 'Frequently Asked Questions');
     content.faqs.forEach(([question, answer], index) => {
       const details = document.createElement('details');
+      details.setAttribute('itemscope', '');
+      details.setAttribute('itemprop', 'mainEntity');
+      details.setAttribute('itemtype', 'https://schema.org/Question');
       const summary = appendText(details, 'summary', question);
+      summary.setAttribute('itemprop', 'name');
       summary.setAttribute('aria-controls', `faq-${safeSlug}-${index}`);
-      const response = appendText(details, 'p', answer);
+      const acceptedAnswer = document.createElement('div');
+      acceptedAnswer.setAttribute('itemscope', '');
+      acceptedAnswer.setAttribute('itemprop', 'acceptedAnswer');
+      acceptedAnswer.setAttribute('itemtype', 'https://schema.org/Answer');
+      const response = appendText(acceptedAnswer, 'p', answer);
+      response.setAttribute('itemprop', 'text');
       response.id = summary.getAttribute('aria-controls');
+      details.appendChild(acceptedAnswer);
       faqSection.appendChild(details);
     });
-    section.appendChild(faqSection);
+    contentWrapper.appendChild(faqSection);
+    section.appendChild(contentWrapper);
 
     const anchor = container.querySelector(':scope > .related-tools, :scope > .ad-slot');
     container.insertBefore(section, anchor || null);

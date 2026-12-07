@@ -7,7 +7,7 @@
   "scope": "./",
   "display": "standalone",
   "background_color": "#f4f7f2",
-  "theme_color": "#16a34a",
+  "theme_color": "#059669",
   "orientation": "any",
   "categories": ["productivity", "education", "utilities"],
   "icons": [

@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'StudioBox-pwa-';
-const CACHE_NAME = `${CACHE_PREFIX}v20`;
+const CACHE_NAME = `${CACHE_PREFIX}v35`;
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -11,6 +11,9 @@ const PRECACHE_URLS = [
   './pwa-icon-512.png',
   './tool-pages.css',
   './tool-seo-content.js',
+  './ai-experience.js?v=ai-experience-3',
+  './pdf-converters.js?v=pdf-converters-7',
+  './global-tools.js?v=global-tools-4',
   './guides.html',
   './tools/index.html',
   './tools/invoice-generator.html',
@@ -25,9 +28,11 @@ const PRECACHE_URLS = [
   './tools/reels-shorts-safe-zone.html',
   './tools/youtube-money-engagement-calculator.html',
   './web-tools.js',
-  './ai-exam-tools.js',
+  './ai-exam-tools.js?v=ai-exam-tools-2',
+  './pdf-security.js?v=pdf-security-2',
+  './pdf-form-editor.js?v=pdf-form-1',
   './creator-studio.js',
-  './studio-membership.js',
+  './studio-membership.js?v=studio-membership-2',
   './widgets/age-calculator.html',
   './widgets/qr-code-generator.html',
   './auth-pages.css',

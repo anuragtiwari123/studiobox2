@@ -1,10 +1,11 @@
 (function () {
   const FREE_DAILY_CREDITS = 5;
   const STORAGE_PREFIX = 'StudioBox-membership-v1:';
-  const RAZORPAY_WORKER_ENDPOINTS = Object.freeze({
+  const WORKER_ENDPOINTS = Object.freeze({
     createOrder: '/api/razorpay/create-order',
     verifyPayment: '/api/razorpay/verify-payment',
-    subscriptionStatus: '/api/razorpay/subscription-status'
+    subscriptionStatus: '/api/razorpay/subscription-status',
+    consumeAICredit: '/api/ai/consume-credit'
   });
   const plans = {
     monthly: { name: 'Pro Monthly', label: '₹99 / month' },
@@ -14,6 +15,9 @@
   let checkoutScriptPromise = null;
   let verifiedPro = false;
   let verifiedPlan = 'Free';
+  let verifiedExpiresAt = '';
+  let verifiedPaymentId = '';
+  let verifiedAt = '';
   let subscriptionRequestId = 0;
 
   function localDateKey() {
@@ -94,15 +98,11 @@
     const record = readRecord();
     if (record.isPro) return { allowed: true, unlimited: true };
     if (user.uid && user.uid !== 'guest') {
-      const endpoint = window.StudioBoxConfig?.aiCreditEndpoint;
-      if (!validEndpoint(endpoint)) {
-        return { allowed: false, message: 'Account AI credits are not configured. Please try again later or contact support.' };
-      }
       try {
         const getIdToken = window.StudioBoxAuth?.getIdToken;
         const token = typeof getIdToken === 'function' ? await getIdToken() : '';
         if (!token) return { allowed: false, message: 'Your sign-in session expired. Sign in again to use AI credits.' };
-        const result = await authorizedRequest(endpoint, {}, token);
+        const result = await authorizedRequest(WORKER_ENDPOINTS.consumeAICredit, {}, token);
         if (result.isPro === true) {
           verifiedPro = true;
           verifiedPlan = result.plan || 'Pro';
@@ -138,16 +138,27 @@
     const requestId = ++subscriptionRequestId;
     verifiedPro = false;
     verifiedPlan = 'Free';
+    verifiedExpiresAt = '';
+    verifiedPaymentId = '';
+    verifiedAt = '';
     renderMembership();
-    if (!user.uid || user.uid === 'guest') return;
+    if (!user.uid || user.uid === 'guest') {
+      setStatus('accountDashboardStatus', 'Sign in to check your membership.', false);
+      return;
+    }
+    setStatus('accountDashboardStatus', 'Checking your membership…', false);
     try {
       const getIdToken = window.StudioBoxAuth?.getIdToken;
       const token = typeof getIdToken === 'function' ? await getIdToken() : '';
-      if (!token || requestId !== subscriptionRequestId) return;
-      const status = await authorizedRequest(RAZORPAY_WORKER_ENDPOINTS.subscriptionStatus, {}, token);
+      if (!token) throw new Error('Your sign-in session has expired.');
+      if (requestId !== subscriptionRequestId) return;
+      const status = await authorizedRequest(WORKER_ENDPOINTS.subscriptionStatus, {}, token);
       if (requestId !== subscriptionRequestId) return;
       verifiedPro = status.verified === true && status.isPro === true;
       verifiedPlan = verifiedPro ? status.plan || 'Pro' : 'Free';
+      verifiedExpiresAt = typeof status.expiresAt === 'string' ? status.expiresAt : '';
+      verifiedPaymentId = typeof status.paymentId === 'string' ? status.paymentId : '';
+      verifiedAt = typeof status.verifiedAt === 'string' ? status.verifiedAt : '';
       const record = readRecord();
       record.isPro = verifiedPro;
       record.plan = verifiedPlan;
@@ -156,8 +167,16 @@
         record.credits = Math.min(FREE_DAILY_CREDITS, Math.max(0, status.remainingCredits));
       }
       writeRecord(record);
+      setStatus(
+        'accountDashboardStatus',
+        verifiedPro ? `${verifiedPlan} access is active on this account.` : 'No active Pro plan was found on this account.',
+        false
+      );
     } catch (error) {
       console.warn('Could not refresh the verified StudioBox subscription.', error);
+      if (requestId === subscriptionRequestId) {
+        setStatus('accountDashboardStatus', 'We couldn’t check your membership just now. Check your connection and try again.', true);
+      }
     }
   }
 
@@ -186,6 +205,30 @@
     if (dashboardCredits) dashboardCredits.textContent = record.isPro ? '∞' : `${record.credits}/${FREE_DAILY_CREDITS}`;
     if (dashboardPlan) dashboardPlan.textContent = record.plan;
     if (dashboardUser) dashboardUser.textContent = user.displayName || user.email || 'Guest';
+    const accountEmail = document.getElementById('accountDashboardEmail');
+    const accountExpiry = document.getElementById('accountPlanExpiry');
+    const accountPaymentReference = document.getElementById('accountPaymentReference');
+    const paymentNotice = document.getElementById('accountPaymentSuccess');
+    if (accountEmail) accountEmail.textContent = user.email || 'No email address is linked to this account.';
+    if (accountExpiry) {
+      const expiry = verifiedExpiresAt ? new Date(verifiedExpiresAt) : null;
+      accountExpiry.textContent = expiry && Number.isFinite(expiry.getTime())
+        ? `${verifiedPro ? 'Active until' : 'Ended'} ${new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(expiry)}`
+        : verifiedPro ? 'Your Pro access is active.' : 'No active plan expiry.';
+    }
+    if (accountPaymentReference) {
+      accountPaymentReference.textContent = verifiedPaymentId
+        ? `Payment reference: ${verifiedPaymentId}${verifiedAt ? ` · confirmed ${new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(verifiedAt))}` : ''}`
+        : 'No verified payment on this account yet.';
+    }
+    if (paymentNotice) {
+      paymentNotice.hidden = !verifiedPaymentId;
+      paymentNotice.textContent = !verifiedPaymentId
+        ? ''
+        : verifiedPro
+          ? `Payment successful. ${verifiedPlan} is active on your account.`
+          : `Your last payment was verified. The Pro plan ended${verifiedExpiresAt ? ` on ${new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(verifiedExpiresAt))}` : ''}.`;
+    }
     dispatchMembership(record);
   }
 
@@ -198,6 +241,12 @@
     const dialog = document.getElementById('proUpgradeDialog');
     setStatus('proCheckoutStatus', '');
     if (!dialog.open) dialog.showModal();
+  }
+
+  function showProCheckoutStatus(message, isError) {
+    const dialog = document.getElementById('proUpgradeDialog');
+    if (dialog && !dialog.open) dialog.showModal();
+    setStatus('proCheckoutStatus', message, isError);
   }
 
   function renderHistory() {
@@ -241,21 +290,12 @@
     });
   }
 
-  function openAccountDashboard() {
+  function openAccountDashboard({ refresh = true } = {}) {
     renderMembership();
     renderHistory();
     const dialog = document.getElementById('accountDashboardDialog');
     if (!dialog.open) dialog.showModal();
-  }
-
-  function validEndpoint(value) {
-    if (!value) return false;
-    try {
-      const url = new URL(value, window.location.href);
-      return url.protocol === 'https:' || url.origin === window.location.origin;
-    } catch (error) {
-      return false;
-    }
+    if (refresh) refreshVerifiedSubscription();
   }
 
   function loadRazorpay() {
@@ -308,7 +348,7 @@
     try {
       const token = await getIdToken();
       if (!token) throw new Error('Your sign-in session has expired. Sign in again before checkout.');
-      const order = await authorizedRequest(RAZORPAY_WORKER_ENDPOINTS.createOrder, { planId }, token);
+      const order = await authorizedRequest(WORKER_ENDPOINTS.createOrder, { planId }, token);
       if (!order.orderId || !Number.isInteger(order.amount) || order.amount <= 0) {
         throw new Error('The order service returned an invalid order. No payment was started.');
       }
@@ -316,6 +356,8 @@
         throw new Error('The checkout key does not match the secure order service. No payment was started.');
       }
       await loadRazorpay();
+      let paymentHandlerStarted = false;
+      let paymentFailed = false;
       const checkout = new window.Razorpay({
         key: order.keyId,
         amount: order.amount,
@@ -324,10 +366,11 @@
         description: plan.label,
         order_id: order.orderId,
         handler: async payment => {
-          setStatus('proCheckoutStatus', 'Payment received. Verifying securely…');
+          paymentHandlerStarted = true;
+          showProCheckoutStatus('Payment received. Confirming your Pro plan…');
           try {
             const currentToken = await getIdToken();
-            const verified = await authorizedRequest(RAZORPAY_WORKER_ENDPOINTS.verifyPayment, {
+            const verified = await authorizedRequest(WORKER_ENDPOINTS.verifyPayment, {
               planId,
               orderId: order.orderId,
               payment
@@ -337,15 +380,33 @@
             }
             verifiedPro = true;
             verifiedPlan = verified.plan || plan.name;
+            verifiedExpiresAt = typeof verified.expiresAt === 'string' ? verified.expiresAt : '';
+            verifiedPaymentId = typeof verified.paymentId === 'string' ? verified.paymentId : payment.razorpay_payment_id || '';
+            verifiedAt = typeof verified.verifiedAt === 'string' ? verified.verifiedAt : new Date().toISOString();
             const current = readRecord();
             current.isPro = true;
             current.plan = verifiedPlan;
             current.subscriptionId = verified.subscriptionId || '';
             writeRecord(current);
-            setStatus('proCheckoutStatus', 'Payment verified. Pro is now active on this account.');
+            closeMembershipDialog('proUpgradeDialog');
+            openAccountDashboard({ refresh: false });
+            setStatus('accountDashboardStatus', `Payment successful! ${verifiedPlan} is now active on this account.`, false);
           } catch (error) {
             console.error('Razorpay payment verification failed.', error);
-            setStatus('proCheckoutStatus', `${error.message || 'Payment verification failed.'} Contact support with your payment ID; access remains unchanged until verified.`, true);
+            await refreshVerifiedSubscription();
+            if (isPro()) {
+              closeMembershipDialog('proUpgradeDialog');
+              openAccountDashboard({ refresh: false });
+              setStatus('accountDashboardStatus', `Your ${verifiedPlan} plan is active. We could not confirm this payment separately yet.`, true);
+              return;
+            }
+            const paymentReference = payment.razorpay_payment_id
+              ? ` Payment reference: ${payment.razorpay_payment_id}.`
+              : '';
+            showProCheckoutStatus(
+              `Your payment was received, but we could not confirm your Pro plan yet. Refresh your membership status or contact support.${paymentReference}`,
+              true
+            );
           }
         },
         prefill: {
@@ -354,17 +415,27 @@
           contact: user.phoneNumber || ''
         },
         theme: { color: '#059669' },
-        modal: { ondismiss: () => setStatus('proCheckoutStatus', 'Checkout was closed. No subscription was activated.') }
+        modal: {
+          ondismiss: () => {
+            if (paymentHandlerStarted || paymentFailed) return;
+            showProCheckoutStatus('Checkout was closed before a payment was confirmed.');
+          }
+        }
       });
       checkout.on('payment.failed', event => {
-        const message = event.error?.description || 'Payment failed. Please try again.';
-        setStatus('proCheckoutStatus', message, true);
+        paymentFailed = true;
+        const paymentReference = event.error?.metadata?.payment_id;
+        showProCheckoutStatus(
+          `Payment was not confirmed. If money was deducted, refresh your membership status or contact support.${paymentReference ? ` Payment reference: ${paymentReference}.` : ''}`,
+          true
+        );
       });
+      closeMembershipDialog('proUpgradeDialog');
       checkout.open();
       setStatus('proCheckoutStatus', 'Complete payment in the secure Razorpay window.');
     } catch (error) {
       console.error('Could not start Razorpay checkout.', error);
-      setStatus('proCheckoutStatus', error.message || 'Could not start checkout.', true);
+      showProCheckoutStatus(error.message || 'Could not start checkout. Please try again.', true);
     }
   }
 
@@ -377,5 +448,11 @@
   window.addEventListener('storage', event => {
     if (event.key === storageKey()) renderMembership();
   });
-  Object.assign(window, { openProModal, closeMembershipDialog, openAccountDashboard, startProCheckout });
+  Object.assign(window, {
+    openProModal,
+    closeMembershipDialog,
+    openAccountDashboard,
+    refreshStudioBoxMembership: refreshVerifiedSubscription,
+    startProCheckout
+  });
 })();
