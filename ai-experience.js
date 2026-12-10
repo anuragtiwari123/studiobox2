@@ -279,11 +279,10 @@
   function updateCredits(state) {
     const membership = window.StudioBoxMembership;
     if (!membership) {
-      state.credit.textContent = 'AI credits unavailable';
+      state.credit.textContent = 'Pro activation required';
       return;
     }
-    const remaining = membership.remainingCredits();
-    state.credit.textContent = Number.isFinite(remaining) ? `${remaining}/5 Free Credits` : 'Unlimited AI · Pro';
+    state.credit.textContent = membership.isPro?.() ? 'Pro access active' : 'Pro access required';
     state.credit.setAttribute('aria-label', state.credit.textContent);
   }
 
@@ -573,10 +572,8 @@
 
   function checkCredits() {
     const membership = window.StudioBoxMembership;
-    if (!membership) return { allowed: true };
-    const remaining = membership.remainingCredits();
-    if (remaining > 0) return { allowed: true };
-    const message = 'You have used all 5 free AI credits for today. Upgrade to Pro for unlimited AI tools.';
+    if (membership?.isPro?.() && membership.getActivationCode?.()) return { allowed: true };
+    const message = 'Upgrade to Pro to unlock all AI Studio tools.';
     window.openProModal?.();
     return { allowed: false, message };
   }
@@ -629,7 +626,11 @@
       const response = await fetch('/api/gemini', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt: generationPrompt, fileData: options?.fileData || null }),
+        body: JSON.stringify({
+          prompt: generationPrompt,
+          fileData: options?.fileData || null,
+          activationCode: window.StudioBoxMembership?.getActivationCode?.() || ''
+        }),
         signal: controller.signal
       });
       let result;

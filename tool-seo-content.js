@@ -270,7 +270,7 @@
     }
   });
 
-  const commonGuide = 'Before you begin, confirm that the selected source or entered information is correct and suitable for the intended task. Keep an untouched copy when the operation changes or transforms your original. Work through the options one at a time so you can tell which setting affects the result. Use the preview and status details where available, then compare the output with the original and the requirements of the destination. Check formatting, dimensions, legibility, and completeness rather than relying on a filename or thumbnail alone. If something is wrong, return to the inputs, adjust the relevant option, and generate another copy. Download only after checking the result, give it a recognizable filename, and reopen it in a suitable viewer when compatibility matters. StudioBox is a utility, not a substitute for official instructions or professional review.';
+  const commonGuide = 'Before you begin, confirm that the selected source or entered information is correct for the destination. Use the same clear result for a US, UK, European, or global office, school, passport, or social-media workflow, and also check the exact SSC, UPSC, RRB, bank, or other Indian form rules when applying in India. Keep an untouched copy when the operation changes or transforms your original. Work through the options one at a time so you can tell which setting affects the result. Use the preview and status details where available, then compare the output with the original and the requirements of the destination. Check formatting, dimensions, legibility, and completeness rather than relying on a filename or thumbnail alone. If something is wrong, return to the inputs, adjust the relevant option, and generate another copy. Download only after checking the result and reopen it in a suitable viewer. StudioBox is a utility, not a substitute for official instructions or professional review.';
   const privacyCopy = 'Where supported, selected files and text are processed locally in your browser instead of being uploaded to StudioBox. Some tools need an internet connection to retrieve public information or load a model or library; those exceptions are described in the tool instructions.';
 
   function appendText(parent, tag, text) {
@@ -325,6 +325,24 @@
   function renderToolGuide(container, slug, heading, description, suppliedContent) {
     if (!container || container.querySelector('.seo-guide')) return null;
     const content = suppliedContent || pages[slug] || pages[pageAliases[slug]] || createFallbackContent(container, heading, description);
+    if (content && Array.isArray(content.faqs)) {
+      const dualIntentFaq = [
+        `Can I use ${heading} for international and Indian requirements?`,
+        `Yes. It can support US, UK, Canada, European, and international workflows as well as Indian office, student, SSC, UPSC, RRB, or bank-form tasks. Verify the destination's current dimensions, format, size, and tax or document rules before submission.`
+      ];
+      const deviceFaq = [
+        `Does ${heading} work on iPhone, Android, and Windows?`,
+        'Yes, the tool is designed for modern mobile and desktop browsers. Available features can vary slightly by browser and device memory, so review the preview and downloaded result before using it.'
+      ];
+      const faqs = content.faqs.filter((faq, index, items) =>
+        index === items.findIndex(item => item[0].toLowerCase() === faq[0].toLowerCase())
+      ).slice(0, 2);
+      faqs.push(
+        dualIntentFaq,
+        content.faqs.find(([question]) => /phone|iphone|android|browser|device/i.test(question)) || deviceFaq
+      );
+      content.faqs = faqs;
+    }
     const safeSlug = slug.replace(/[^a-z0-9-]/gi, '-');
     const section = document.createElement('details');
     section.className = 'seo-guide';

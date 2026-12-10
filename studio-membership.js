@@ -1,10 +1,12 @@
 (function () {
   const FREE_DAILY_CREDITS = 5;
   const STORAGE_PREFIX = 'StudioBox-membership-v1:';
+  const ACTIVATION_CODE_KEY = 'StudioBox-activation-code-v1';
   const WORKER_ENDPOINTS = Object.freeze({
     createOrder: '/api/razorpay/create-order',
     verifyPayment: '/api/razorpay/verify-payment',
     subscriptionStatus: '/api/razorpay/subscription-status',
+    restoreActivation: '/api/razorpay/restore-activation',
     consumeAICredit: '/api/ai/consume-credit'
   });
   const plans = {
@@ -36,7 +38,7 @@
   }
 
   function freshRecord() {
-    return { date: localDateKey(), credits: FREE_DAILY_CREDITS, isPro: false, plan: 'Free' };
+    return { date: localDateKey(), credits: FREE_DAILY_CREDITS, isPro: false, plan: 'Free', expiresAt: '' };
   }
 
   function readRecord() {
@@ -47,7 +49,8 @@
         date: typeof saved.date === 'string' ? saved.date : localDateKey(),
         credits: Number.isInteger(saved.credits) ? Math.min(FREE_DAILY_CREDITS, Math.max(0, saved.credits)) : FREE_DAILY_CREDITS,
         isPro: saved.isPro === true,
-        plan: typeof saved.plan === 'string' ? saved.plan : 'Free'
+        plan: typeof saved.plan === 'string' ? saved.plan : 'Free',
+        expiresAt: typeof saved.expiresAt === 'string' ? saved.expiresAt : ''
       };
       if (record.date !== localDateKey()) {
         record.date = localDateKey();
@@ -86,52 +89,67 @@
   }
 
   function isPro() {
-    return verifiedPro;
+    return verifiedPro && (!verifiedExpiresAt || Date.parse(verifiedExpiresAt) > Date.now());
   }
 
   function remainingCredits() {
-    const record = readRecord();
-    return record.isPro ? Infinity : record.credits;
+    return isPro() ? Infinity : 0;
+  }
+
+  function getActivationCode() {
+    return isPro() ? savedActivationCode() : '';
   }
 
   async function consumeAI() {
-    const record = readRecord();
-    if (record.isPro) return { allowed: true, unlimited: true };
-    if (user.uid && user.uid !== 'guest') {
+    if (isPro()) return { allowed: true, unlimited: true };
+    openProModal();
+    return { allowed: false, remaining: 0, message: 'Upgrade to Pro to unlock all AI Studio tools.' };
+  }
+
+  function savedActivationCode() {
+    try {
+      return localStorage.getItem(ACTIVATION_CODE_KEY) || '';
+    } catch (error) {
+      console.warn('Could not read the StudioBox activation code.', error);
+      return '';
+    }
+  }
+
+  function applyVerifiedMembership(status, code) {
+    verifiedPro = status.verified === true && status.isPro === true;
+    verifiedPlan = verifiedPro ? status.plan || 'Pro' : 'Free';
+    verifiedExpiresAt = typeof status.expiresAt === 'string' ? status.expiresAt : '';
+    verifiedPaymentId = typeof status.paymentId === 'string' ? status.paymentId : '';
+    verifiedAt = typeof status.verifiedAt === 'string' ? status.verifiedAt : '';
+    if (code) {
       try {
-        const getIdToken = window.StudioBoxAuth?.getIdToken;
-        const token = typeof getIdToken === 'function' ? await getIdToken() : '';
-        if (!token) return { allowed: false, message: 'Your sign-in session expired. Sign in again to use AI credits.' };
-        const result = await authorizedRequest(WORKER_ENDPOINTS.consumeAICredit, {}, token);
-        if (result.isPro === true) {
-          verifiedPro = true;
-          verifiedPlan = result.plan || 'Pro';
-        }
-        if (Number.isInteger(result.remainingCredits)) {
-          record.date = localDateKey();
-          record.credits = Math.min(FREE_DAILY_CREDITS, Math.max(0, result.remainingCredits));
-        }
-        record.isPro = verifiedPro;
-        record.plan = verifiedPro ? verifiedPlan : 'Free';
-        writeRecord(record);
-        return {
-          allowed: result.allowed === true,
-          unlimited: result.unlimited === true,
-          remaining: result.remainingCredits,
-          message: result.allowed === true ? '' : 'You have used all 5 free AI credits for today. Credits refresh daily, or upgrade to Pro for unlimited AI tools.'
-        };
+        localStorage.setItem(ACTIVATION_CODE_KEY, code);
       } catch (error) {
-        console.error('Could not verify or consume an account AI credit.', error);
-        return { allowed: false, message: 'Could not verify your AI credits. Check your connection and try again.' };
+        console.error('Pro is active, but the activation code could not be saved in this browser.', error);
       }
     }
-    if (record.credits <= 0) {
-      renderMembership();
-      return { allowed: false, remaining: 0, message: 'You have used all 5 free AI credits for today. Credits refresh daily, or upgrade to Pro for unlimited AI tools.' };
-    }
-    record.credits -= 1;
+    const record = readRecord();
+    record.isPro = verifiedPro;
+    record.plan = verifiedPlan;
+    record.expiresAt = verifiedExpiresAt;
+    record.date = localDateKey();
     writeRecord(record);
-    return { allowed: true, unlimited: false, remaining: record.credits };
+    return record;
+  }
+
+  async function restoreWithActivationCode(code) {
+    const result = await fetch(WORKER_ENDPOINTS.restoreActivation, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ activationCode: code })
+    });
+    const status = await result.json().catch(() => ({}));
+    if (!result.ok) throw new Error(status.error || `Membership service returned HTTP ${result.status}.`);
+    if (status.verified !== true || status.isPro !== true) {
+      throw new Error('This activation code is invalid or has expired.');
+    }
+    applyVerifiedMembership(status, status.activationCode || code.trim().toUpperCase());
+    return status;
   }
 
   async function refreshVerifiedSubscription() {
@@ -142,8 +160,23 @@
     verifiedPaymentId = '';
     verifiedAt = '';
     renderMembership();
+    const activationCode = savedActivationCode();
+    if (activationCode) {
+      setStatus('accountDashboardStatus', 'Checking your Pro activation…', false);
+      try {
+        const status = await restoreWithActivationCode(activationCode);
+        if (requestId !== subscriptionRequestId) return;
+        setStatus('accountDashboardStatus', `${status.plan} is active in this browser.`, false);
+      } catch (error) {
+        console.warn('Could not restore StudioBox Pro with the saved activation code.', error);
+        if (requestId === subscriptionRequestId) {
+          setStatus('accountDashboardStatus', error.message || 'Could not restore Pro access. Check your connection and try again.', true);
+        }
+      }
+      return;
+    }
     if (!user.uid || user.uid === 'guest') {
-      setStatus('accountDashboardStatus', 'Sign in to check your membership.', false);
+      setStatus('accountDashboardStatus', 'Enter your activation code to restore Pro access.', false);
       return;
     }
     setStatus('accountDashboardStatus', 'Checking your membership…', false);
@@ -154,19 +187,7 @@
       if (requestId !== subscriptionRequestId) return;
       const status = await authorizedRequest(WORKER_ENDPOINTS.subscriptionStatus, {}, token);
       if (requestId !== subscriptionRequestId) return;
-      verifiedPro = status.verified === true && status.isPro === true;
-      verifiedPlan = verifiedPro ? status.plan || 'Pro' : 'Free';
-      verifiedExpiresAt = typeof status.expiresAt === 'string' ? status.expiresAt : '';
-      verifiedPaymentId = typeof status.paymentId === 'string' ? status.paymentId : '';
-      verifiedAt = typeof status.verifiedAt === 'string' ? status.verifiedAt : '';
-      const record = readRecord();
-      record.isPro = verifiedPro;
-      record.plan = verifiedPlan;
-      record.date = localDateKey();
-      if (Number.isInteger(status.remainingCredits)) {
-        record.credits = Math.min(FREE_DAILY_CREDITS, Math.max(0, status.remainingCredits));
-      }
-      writeRecord(record);
+      applyVerifiedMembership(status, '');
       setStatus(
         'accountDashboardStatus',
         verifiedPro ? `${verifiedPlan} access is active on this account.` : 'No active Pro plan was found on this account.',
@@ -182,7 +203,7 @@
 
   function renderMembership() {
     const record = readRecord();
-    const creditLabel = record.isPro ? 'Unlimited AI · Pro' : `${record.credits}/${FREE_DAILY_CREDITS} Free AI Credits`;
+    const creditLabel = record.isPro ? 'AI Studio · Pro' : 'AI Studio · Pro access required';
     const creditText = document.getElementById('headerCreditText');
     const avatar = document.getElementById('headerCreditAvatar');
     const name = document.getElementById('headerCreditName');
@@ -202,7 +223,7 @@
     const dashboardCredits = document.getElementById('dashboardCreditCount');
     const dashboardPlan = document.getElementById('dashboardPlanName');
     const dashboardUser = document.getElementById('dashboardUserName');
-    if (dashboardCredits) dashboardCredits.textContent = record.isPro ? '∞' : `${record.credits}/${FREE_DAILY_CREDITS}`;
+    if (dashboardCredits) dashboardCredits.textContent = record.isPro ? '∞' : 'Pro';
     if (dashboardPlan) dashboardPlan.textContent = record.plan;
     if (dashboardUser) dashboardUser.textContent = user.displayName || user.email || 'Guest';
     const accountEmail = document.getElementById('accountDashboardEmail');
@@ -320,9 +341,11 @@
   }
 
   async function authorizedRequest(endpoint, payload, token) {
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) headers.Authorization = `Bearer ${token}`;
     const response = await fetch(endpoint, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      headers,
       body: JSON.stringify(payload)
     });
     const result = await response.json().catch(() => ({}));
@@ -334,21 +357,12 @@
     const plan = plans[planId];
     if (!plan) return setStatus('proCheckoutStatus', 'Choose a valid Pro plan.', true);
     const config = window.StudioBoxConfig || {};
-    if (!user.uid || user.uid === 'guest') {
-      return setStatus('proCheckoutStatus', 'Sign in before starting checkout so your verified subscription can be attached to your account.', true);
-    }
     if (!/^rzp_(test|live)_[A-Za-z0-9]+$/.test(String(config.razorpayKeyId || '')) || config.razorpayKeyId === 'rzp_test_YOUR_KEY_ID') {
-      return setStatus('proCheckoutStatus', 'Set a valid Razorpay key ID in site-config.js before checkout.', true);
-    }
-    const getIdToken = window.StudioBoxAuth?.getIdToken;
-    if (typeof getIdToken !== 'function') {
-      return setStatus('proCheckoutStatus', 'Could not access a signed-in session. Please refresh and try again.', true);
+      return setStatus('proCheckoutStatus', 'Pro checkout is not available right now. Please try again later.', true);
     }
     setStatus('proCheckoutStatus', 'Creating a secure checkout order…');
     try {
-      const token = await getIdToken();
-      if (!token) throw new Error('Your sign-in session has expired. Sign in again before checkout.');
-      const order = await authorizedRequest(WORKER_ENDPOINTS.createOrder, { planId }, token);
+      const order = await authorizedRequest(WORKER_ENDPOINTS.createOrder, { planId }, '');
       if (!order.orderId || !Number.isInteger(order.amount) || order.amount <= 0) {
         throw new Error('The order service returned an invalid order. No payment was started.');
       }
@@ -369,37 +383,20 @@
           paymentHandlerStarted = true;
           showProCheckoutStatus('Payment received. Confirming your Pro plan…');
           try {
-            const currentToken = await getIdToken();
             const verified = await authorizedRequest(WORKER_ENDPOINTS.verifyPayment, {
               planId,
               orderId: order.orderId,
               payment
-            }, currentToken);
+            }, '');
             if (verified.verified !== true || verified.isPro !== true) {
               throw new Error('The payment could not be verified. Pro access has not been enabled.');
             }
-            verifiedPro = true;
-            verifiedPlan = verified.plan || plan.name;
-            verifiedExpiresAt = typeof verified.expiresAt === 'string' ? verified.expiresAt : '';
-            verifiedPaymentId = typeof verified.paymentId === 'string' ? verified.paymentId : payment.razorpay_payment_id || '';
-            verifiedAt = typeof verified.verifiedAt === 'string' ? verified.verifiedAt : new Date().toISOString();
-            const current = readRecord();
-            current.isPro = true;
-            current.plan = verifiedPlan;
-            current.subscriptionId = verified.subscriptionId || '';
-            writeRecord(current);
+            if (!verified.activationCode) throw new Error('Payment was verified, but no activation code was returned. Contact StudioBox support with your payment reference.');
+            applyVerifiedMembership(verified, verified.activationCode);
             closeMembershipDialog('proUpgradeDialog');
-            openAccountDashboard({ refresh: false });
-            setStatus('accountDashboardStatus', `Payment successful! ${verifiedPlan} is now active on this account.`, false);
+            showProActivated(verified);
           } catch (error) {
             console.error('Razorpay payment verification failed.', error);
-            await refreshVerifiedSubscription();
-            if (isPro()) {
-              closeMembershipDialog('proUpgradeDialog');
-              openAccountDashboard({ refresh: false });
-              setStatus('accountDashboardStatus', `Your ${verifiedPlan} plan is active. We could not confirm this payment separately yet.`, true);
-              return;
-            }
             const paymentReference = payment.razorpay_payment_id
               ? ` Payment reference: ${payment.razorpay_payment_id}.`
               : '';
@@ -439,12 +436,56 @@
     }
   }
 
-  window.StudioBoxMembership = { isPro, remainingCredits, consumeAI };
+  function showProActivated(status) {
+    const dialog = document.getElementById('proActivatedDialog');
+    const code = document.getElementById('proActivationCode');
+    const detail = document.getElementById('proActivatedDetails');
+    if (!dialog || !code || !status.activationCode) return;
+    code.value = status.activationCode;
+    const expiry = status.expiresAt ? new Date(status.expiresAt) : null;
+    detail.textContent = expiry && Number.isFinite(expiry.getTime())
+      ? `${status.plan} is active until ${new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(expiry)}. Save your activation code to restore access on another browser.`
+      : `${status.plan} is active. Save your activation code to restore access on another browser.`;
+    if (!dialog.open) dialog.showModal();
+  }
+
+  async function restoreProFromCode() {
+    const input = document.getElementById('proActivationInput');
+    const code = input?.value.trim().toUpperCase() || '';
+    if (!code) return setStatus('proActivationStatus', 'Enter your activation code.', true);
+    setStatus('proActivationStatus', 'Checking your activation code…', false);
+    try {
+      const status = await restoreWithActivationCode(code);
+      setStatus('proActivationStatus', '', false);
+      input.value = '';
+      showProActivated(status);
+    } catch (error) {
+      console.error('Could not restore Pro from the activation code.', error);
+      setStatus('proActivationStatus', error.message || 'Could not restore Pro access. Check your code and try again.', true);
+    }
+  }
+
+  async function copyProActivationCode() {
+    const code = document.getElementById('proActivationCode')?.value || '';
+    if (!code) return setStatus('proActivatedStatus', 'No activation code is available to copy.', true);
+    try {
+      await navigator.clipboard.writeText(code);
+      setStatus('proActivatedStatus', 'Activation code copied.', false);
+    } catch (error) {
+      console.error('Could not copy the Pro activation code.', error);
+      setStatus('proActivatedStatus', 'Select and copy the activation code above.', true);
+    }
+  }
+
+  window.StudioBoxMembership = { isPro, remainingCredits, getActivationCode, consumeAI };
   window.addEventListener('StudioBoxAuthChanged', event => {
     user = event.detail ? { ...user, ...event.detail } : { uid: 'guest', displayName: 'Guest', email: '', phoneNumber: '', photoURL: '' };
     refreshVerifiedSubscription();
   });
-  window.addEventListener('DOMContentLoaded', renderMembership);
+  window.addEventListener('DOMContentLoaded', () => {
+    renderMembership();
+    refreshVerifiedSubscription();
+  });
   window.addEventListener('storage', event => {
     if (event.key === storageKey()) renderMembership();
   });
@@ -453,6 +494,8 @@
     closeMembershipDialog,
     openAccountDashboard,
     refreshStudioBoxMembership: refreshVerifiedSubscription,
-    startProCheckout
+    startProCheckout,
+    restoreProFromCode,
+    copyProActivationCode
   });
 })();

@@ -90,11 +90,11 @@
         'https://unpkg.com/docx@8.5.0/build/index.umd.js'
       ]
     },
-    html2canvas: {
-      globalName: 'html2canvas',
+    html2pdf: {
+      globalName: 'html2pdf',
       urls: [
-        'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js',
-        'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js'
+        'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js',
+        'https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js'
       ]
     }
   };
@@ -543,15 +543,21 @@
     setStatus('pdfConverterStatus', `Created ${model.slides.length} PDF pages locally.${suffix}`);
   }
 
-  function textItemsToRows(items) {
+  function textItemsToRows(items, styles = {}) {
     const sorted = items.filter(item => typeof item.str === 'string' && item.str.trim()).map(item => {
       const transform = item.transform || [];
+      const fontName = String(item.fontName || '');
+      const style = styles[fontName] || {};
+      const fontFamily = String(style.fontFamily || '');
       return {
         text: item.str.trim(),
         x: Number(transform[4] || 0),
         y: Number(transform[5] || 0),
         width: Math.max(0, Number(item.width || 0)),
-        height: Math.max(1, Math.abs(Number(transform[3] || item.height || 10)))
+        height: Math.max(1, Math.abs(Number(transform[3] || item.height || 10))),
+        fontSize: Math.max(1, Math.abs(Number(transform[3] || item.height || 10))),
+        bold: /bold|black|demi|semibold/i.test(`${fontName} ${fontFamily}`),
+        italic: /italic|oblique/i.test(`${fontName} ${fontFamily}`)
       };
     }).sort((left, right) => right.y - left.y || left.x - right.x);
     const lines = [];
@@ -571,16 +577,23 @@
       const cells = [];
       let current = '';
       let previous = null;
+      const runs = [];
       ordered.forEach(item => {
         const gap = previous ? item.x - (previous.x + previous.width) : 0;
         const split = previous && gap > Math.max(18, line.height * 1.8);
+        const needsSpace = previous && gap > Math.max(1.5, line.height * .12);
         if (split) {
           cells.push(current.trim());
           current = item.text;
         } else {
-          const needsSpace = previous && gap > Math.max(1.5, line.height * .12);
           current += `${needsSpace ? ' ' : ''}${item.text}`;
         }
+        runs.push({
+          text: `${needsSpace && !split ? ' ' : ''}${item.text}`,
+          fontSize: item.fontSize,
+          bold: item.bold,
+          italic: item.italic
+        });
         previous = item;
       });
       if (current.trim()) cells.push(current.trim());
@@ -588,7 +601,9 @@
         x: ordered[0]?.x || 0,
         y: line.y,
         height: line.height,
-        text: ordered.map(item => item.text).join(' '),
+        text: runs.map(run => run.text).join('').trim(),
+        fontSize: median(ordered.map(item => item.fontSize)),
+        runs,
         cells: cells.length ? cells : [line.items.map(item => item.text).join(' ')]
       };
     });
@@ -605,7 +620,7 @@
     for (let number = 1; number <= pdf.numPages; number += 1) {
       const page = await pdf.getPage(number);
       const content = await page.getTextContent();
-      const lines = textItemsToRows(content.items);
+      const lines = textItemsToRows(content.items, content.styles);
       pages.push({ number, lines, viewport: page.getViewport({ scale: 1 }) });
       if (renderPreview && number <= 4) {
         const previewScale = Math.min(1, 260 / page.getViewport({ scale: 1 }).width);
@@ -762,15 +777,14 @@
   async function wordToPdf() {
     if (!state.file) throw new Error('Choose a Word document first.');
     const mammoth = await loadLibrary('mammoth');
-    const JsPDF = await loadLibrary('jspdf');
-    await loadLibrary('html2canvas');
+    const html2pdf = await loadLibrary('html2pdf');
     const converted = await mammoth.convertToHtml({ arrayBuffer: await state.file.arrayBuffer() });
     if (!converted.value.trim()) throw new Error('No readable text or supported structure was found in the Word document.');
     const content = sanitizeMammothHtml(converted.value);
     const container = document.createElement('article');
-    container.style.cssText = 'position:absolute;left:0;top:0;z-index:-1;width:760px;padding:24px;background:white;color:#1f2937;font:14px/1.55 Arial,sans-serif;box-sizing:border-box';
+    container.style.cssText = 'position:absolute;left:0;top:0;z-index:-1;width:794px;min-height:1123px;padding:40px;background:white;color:#1f2937;font:14px/1.55 Arial,sans-serif;box-sizing:border-box';
     const documentStyles = document.createElement('style');
-    documentStyles.textContent = 'h1,h2,h3,h4 { margin: 18px 0 8px; line-height: 1.2; } p { margin: 0 0 10px; } ul,ol { padding-left: 28px; margin: 0 0 12px; } li { margin: 0 0 4px; } table { width: 100%; border-collapse: collapse; margin: 10px 0; } td,th { border: 1px solid #cbd5e1; padding: 5px 7px; vertical-align: top; } img { max-width: 100%; height: auto; }';
+    documentStyles.textContent = 'h1,h2,h3,h4 { margin: 18px 0 8px; line-height: 1.2; page-break-after: avoid; } p { margin: 0 0 10px; page-break-inside: avoid; } ul,ol { padding-left: 28px; margin: 0 0 12px; } li { margin: 0 0 4px; page-break-inside: avoid; } table { width: 100%; border-collapse: collapse; margin: 10px 0; page-break-inside: avoid; } td,th { border: 1px solid #cbd5e1; padding: 5px 7px; vertical-align: top; } img { max-width: 100%; height: auto; page-break-inside: avoid; }';
     container.appendChild(documentStyles);
     container.appendChild(content);
     document.body.appendChild(container);
@@ -780,23 +794,14 @@
     previewCopy.style.cssText = 'font:13px/1.5 Arial,sans-serif;color:var(--ink)';
     preview.appendChild(previewCopy);
     try {
-      const doc = new JsPDF({ unit: 'pt', format: getElement('pdfConverterPageSize').value, orientation: getElement('pdfConverterOrientation').value });
-      await new Promise((resolve, reject) => {
-        try {
-          doc.html(container, {
-            x: 28,
-            y: 28,
-            margin: [28, 28, 32, 28],
-            autoPaging: 'text',
-            windowWidth: 760,
-            html2canvas: { scale: 1, useCORS: false, backgroundColor: '#ffffff' },
-            callback: resolve
-          });
-        } catch (error) {
-          reject(error);
-        }
-      });
-      downloadBlob(doc.output('blob'), `${safeBaseName(state.file.name)}.pdf`);
+      await html2pdf().set({
+        margin: 0,
+        filename: `${safeBaseName(state.file.name)}.pdf`,
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: { scale: 2, useCORS: false, backgroundColor: '#ffffff' },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+        pagebreak: { mode: ['css', 'legacy'], avoid: ['p', 'img', 'tr'] }
+      }).from(container).save();
       setStatus('pdfConverterStatus', converted.messages.length
         ? `Created a structured PDF. Some Word features were simplified: ${converted.messages.length} conversion note(s).`
         : 'Created a PDF with Word headings, emphasis, lists, and tables where supported.');
@@ -814,28 +819,57 @@
     if (!state.model?.pages?.length) throw new Error('Choose a PDF with readable text first.');
     const docx = await loadLibrary('docx');
     const children = [];
-    const allSizes = state.model.pages.flatMap(page => page.lines.map(line => line.height));
+    const allSizes = state.model.pages.flatMap(page => page.lines.map(line => line.fontSize));
     const typicalSize = median(allSizes);
     for (const page of state.model.pages) {
       if (page.number > 1) children.push(new docx.Paragraph({ children: [new docx.PageBreak()] }));
       let previousY = null;
+      let tableRows = [];
+      const flushTable = () => {
+        if (!tableRows.length) return;
+        children.push(new docx.Table({
+          rows: tableRows.map(cells => new docx.TableRow({
+            children: cells.map(text => new docx.TableCell({
+              children: [new docx.Paragraph({ children: [new docx.TextRun({ text })] })]
+            }))
+          })),
+          width: { size: 100, type: docx.WidthType.PERCENTAGE },
+          borders: {
+            top: { style: 'single', size: 1, color: 'CBD5E1' },
+            bottom: { style: 'single', size: 1, color: 'CBD5E1' },
+            left: { style: 'single', size: 1, color: 'CBD5E1' },
+            right: { style: 'single', size: 1, color: 'CBD5E1' },
+            insideHorizontal: { style: 'single', size: 1, color: 'CBD5E1' },
+            insideVertical: { style: 'single', size: 1, color: 'CBD5E1' }
+          }
+        }));
+        tableRows = [];
+      };
       for (const line of page.lines) {
-        const isHeading = line.height >= typicalSize * 1.45 && line.text.length < 180;
+        if (line.cells.length > 1) {
+          tableRows.push(line.cells);
+          previousY = line.y;
+          continue;
+        }
+        flushTable();
+        const isHeading = line.fontSize >= typicalSize * 1.45 && line.text.length < 180;
         const spacingAfter = previousY === null
           ? 0
           : Math.min(1200, Math.max(0, Math.round((previousY - line.y - line.height) * 20)));
         children.push(new docx.Paragraph({
-          children: [new docx.TextRun({
-            text: line.text,
-            size: Math.max(16, Math.min(48, Math.round(line.height * 2))),
-            bold: isHeading
-          })],
+          children: line.runs.map(run => new docx.TextRun({
+            text: run.text,
+            size: Math.max(16, Math.min(48, Math.round(run.fontSize * 2))),
+            bold: isHeading || run.bold,
+            italics: run.italic
+          })),
           ...(isHeading ? { heading: docx.HeadingLevel.HEADING_2 } : {}),
           indent: { left: Math.max(0, Math.round(line.x * 20)) },
           spacing: { after: spacingAfter }
         }));
         previousY = line.y;
       }
+      flushTable();
     }
     if (!children.length) throw new Error('No selectable text was found. Scanned PDFs need OCR before Word conversion.');
     const firstPage = state.model.pages[0].viewport;

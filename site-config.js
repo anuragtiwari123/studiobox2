@@ -2,14 +2,6 @@ window.StudioBoxConfig = Object.freeze({
   siteUrl: 'https://studiobox.in',
   supabaseUrl: 'https://' + 'yiwdkjvogynsnyxqajdv' + '.supabase.co',
   supabaseAnonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inlpd2RranZvZ3luc255eHFhamR2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ4MDAxNjgsImV4cCI6MjExMDM3NjE2OH0.Da7geeedLSQU-RxqFFxTT3NDMpTeuCvGOd5Dr7zN3MA',
-  // Keep ads off until site approval, ad-unit slots, and consent handling are configured.
-  adsenseConsentConfigured: false,
-  adsenseClient: 'ca-pub-4824579216100935',
-  adsenseSlots: {
-    top: '',
-    content: '',
-    default: ''
-  },
   // The key ID is public; Cloudflare Worker secrets hold payment credentials server-side.
   razorpayKeyId: 'rzp_live_U8G6bYhVSVOIiN',
   // Optional HTTPS destinations; blank values use contextual search links.

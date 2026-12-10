@@ -2,22 +2,21 @@
 <html lang="en">
 <head>
   <meta name="google-site-verification" content="vv0jqgUgb1S9vgTziE6W9ZJqNVduEJiB6M0VpbfYWCw">
-  <meta name="google-adsense-account" content="ca-pub-4824579216100935">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#16a34a">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <title>StudioBox | Browser-based tools for everyday work</title>
-  <meta name="description" content="Use StudioBox's browser-based PDF, image, student, audio, and creator tools. Private everyday utilities, right in your browser.">
+  <title>StudioBox | Free PDF, Image &amp; Student Tools Online</title>
+  <meta name="description" content="Use free online PDF, image, student, audio, and creator tools with StudioBox. Convert, edit, and create everyday files in your browser.">
   <meta name="robots" content="index,follow">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="StudioBox">
-  <meta property="og:title" content="StudioBox | Browser-based tools for everyday work">
-  <meta property="og:description" content="Private browser-based PDF, image, student, audio, and creator tools for everyday work.">
+  <meta property="og:title" content="StudioBox | Free PDF, Image &amp; Student Tools Online">
+  <meta property="og:description" content="Free online PDF, image, student, audio, and creator tools for everyday work.">
   <meta name="twitter:card" content="summary">
-  <meta name="twitter:title" content="StudioBox | Browser-based tools for everyday work">
-  <meta name="twitter:description" content="Private browser-based PDF, image, student, audio, and creator tools for everyday work.">
+  <meta name="twitter:title" content="StudioBox | Free PDF, Image &amp; Student Tools Online">
+  <meta name="twitter:description" content="Free online PDF, image, student, audio, and creator tools for everyday work.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&family=Hind:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -529,7 +528,8 @@
     .ai-studio-label { flex: 0 0 auto; padding: 7px 10px; border-radius: 999px; background: #ecfdf5; color: #047857; font: 700 10px var(--display); letter-spacing: .06em; }
     [data-theme="dark"] .ai-studio-label { background: #12392e; color: #6ee7b7; }
     .ai-studio-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
-    .ai-tool-card { display: flex; min-height: 186px; flex-direction: column; padding: 15px; border: 1px solid var(--line); border-radius: 15px; background: var(--white); }
+    .ai-tool-card { position: relative; display: flex; min-height: 186px; flex-direction: column; padding: 15px; border: 1px solid var(--line); border-radius: 15px; background: var(--white); }
+    .ai-tool-card::after { position: absolute; top: 12px; right: 12px; content: "PRO"; padding: 4px 7px; border: 1px solid #d8b4fe; border-radius: 999px; background: linear-gradient(120deg, #fef3c7, #f3e8ff); color: #6b21a8; font: 700 9px var(--display); letter-spacing: .08em; }
     .ai-tool-card:hover { border-color: #6ee7b7; box-shadow: 0 12px 26px #05966910; }
     .ai-tool-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 12px; }
     .ai-tool-icon { display: grid; width: 36px; height: 36px; place-items: center; border-radius: 11px; background: linear-gradient(135deg, #d1fae5, #e0e7ff); font-size: 18px; }
@@ -1151,8 +1151,8 @@
       <section id="tool-dashboard" class="tool-section active">
         <div class="page-header">
           <span class="hero-kicker">✦ Thoughtful tools. Less busywork.</span>
-          <h1 class="page-title">A little more done, every day.</h1>
-          <p class="page-sub">Your all-in-one space for creating, converting, and getting everyday work done — with your files processed right in your browser.</p>
+          <h1 class="page-title">Free PDF, Image &amp; Student Tools for Everyday Work</h1>
+          <p class="page-sub">Convert PDF files, edit images, prepare student documents, and create everyday content with free online tools.</p>
         </div>
         <section class="hero-dropzone" id="universalDropzone" aria-label="Drop one or more files to find tools">
           <div class="dropzone-copy"><span class="dropzone-icon" aria-hidden="true">⇧</span><div><strong>Drop one or more Photo, PDF, Video, or Audio files here to start instantly</strong><span>Files stay on your device. Supports PDF, JPG, PNG, WebP, MP4, MOV, MP3, and WAV. Drop one file type per batch.</span></div></div>
@@ -1202,7 +1202,7 @@
         </div>
         <section id="aiStudioSection" class="ai-studio" aria-labelledby="aiStudioTitle">
           <div class="ai-studio-inner">
-            <div class="ai-studio-heading"><div><h2 id="aiStudioTitle">✨ AI Studio</h2><p>Browser-based image tools and AI writing, document, and audio helpers. Requests run through StudioBox's secure server; no personal API key is required.</p></div></div>
+            <div class="ai-studio-heading"><div><h2 id="aiStudioTitle">✨ AI Studio</h2><p>AI image, writing, document, and audio tools. No setup or separate AI account is needed.</p></div></div>
             <div class="ai-studio-grid">
               <article class="ai-tool-card"><div class="ai-tool-top"><span class="ai-tool-icon" aria-hidden="true">📄</span><span class="ai-powered">AI</span></div><h3>Summarize PDF</h3><p>Summarize selectable PDF text with StudioBox AI.</p><button class="ai-tool-link" type="button" onclick="switchTool('ai-pdf-summary')">Summarize a PDF →</button></article>
               <article class="ai-tool-card"><div class="ai-tool-top"><span class="ai-tool-icon" aria-hidden="true">✂️</span><span class="ai-powered">IN BROWSER</span></div><h3>Remove Image Background</h3><p>Cut out image subjects locally, with no upload.</p><button class="ai-tool-link" type="button" onclick="switchTool('remove-bg')">Remove background →</button></article>
@@ -2809,21 +2809,42 @@
   <dialog id="proUpgradeDialog" class="membership-dialog" aria-labelledby="proUpgradeTitle">
     <button class="dialog-close" type="button" onclick="closeMembershipDialog('proUpgradeDialog')">Close</button>
     <span class="eyebrow">StudioBox membership</span><h2 id="proUpgradeTitle">Choose your Pro plan</h2>
-    <p class="dialog-content">Upgrade for more AI use and higher-resolution exports. A verified payment is required before paid features activate.</p>
+    <p class="dialog-content">Upgrade to Pro to unlock all AI Studio tools.</p>
     <div class="membership-plan-grid">
-      <article class="membership-plan"><h3>Free</h3><p>For trying out StudioBox tools.</p><strong>₹0</strong><p>5 AI credits each day<br>Standard export</p><button class="btn-secondary" type="button" onclick="closeMembershipDialog('proUpgradeDialog')">Current plan</button></article>
-      <article class="membership-plan"><h3>Pro Monthly</h3><p>Flexible monthly access.</p><strong>₹99 <small>/mo</small></strong><p>Unlimited AI tools<br>Pro 4K mockup exports<br>No ads</p><button class="btn-primary" type="button" onclick="startProCheckout('monthly')">Upgrade now</button></article>
-      <article class="membership-plan featured"><span class="membership-badge">BEST VALUE</span><h3>Pro Yearly</h3><p>Best for regular creators.</p><strong>₹499 <small>/yr</small></strong><p>All Pro features<br>365-day access<br>Offline desktop / PWA pack</p><button class="btn-primary" type="button" onclick="startProCheckout('yearly')">Upgrade now</button></article>
+      <article class="membership-plan"><h3>Free</h3><p>Everyday PDF, image, and utility tools.</p><strong>₹0</strong><p>Standard exports<br>Ad-supported<br>No AI Studio access</p><button class="btn-secondary" type="button" onclick="closeMembershipDialog('proUpgradeDialog')">Current plan</button></article>
+      <article class="membership-plan"><h3>Pro Monthly</h3><p>AI and creator tools, without ads.</p><strong>₹99 <small>/mo</small></strong><p>All AI Studio tools<br>Ad-free use<br>Batch processing for multiple files<br>HD/4K exports<br>Priority processing where available</p><button class="btn-primary" type="button" onclick="startProCheckout('monthly')">Upgrade now</button></article>
+      <article class="membership-plan featured"><span class="membership-badge">BEST VALUE</span><h3>Pro Yearly</h3><p>Everything in Pro Monthly.</p><strong>₹499 <small>/yr</small></strong><p>Save 58% vs monthly<br>Unlimited daily usage<br>Offline desktop app shortcut</p><button class="btn-primary" type="button" onclick="startProCheckout('yearly')">Upgrade now</button></article>
     </div>
     <p class="membership-status" id="proCheckoutStatus" aria-live="polite"></p>
-    <p class="tool-note">A one-time checkout activates Pro for 30 or 365 days; renewals are manual. Firebase verifies payment server-side before enabling access. Pro 4K export applies to this mockup studio; the offline PWA is available on Free too. This app has no hosted priority-processing queue. Set the Razorpay secret in Firebase Secret Manager before deploying checkout.</p>
+    <div class="field">
+      <label for="proActivationInput">Already paid? Enter Activation Code</label>
+      <div class="form-row">
+        <input id="proActivationInput" class="input" type="text" autocomplete="off" placeholder="SB-PRO-XXXXXXXXXX">
+        <button class="btn-secondary" type="button" onclick="restoreProFromCode()">Restore Pro</button>
+      </div>
+      <p class="membership-status" id="proActivationStatus" aria-live="polite"></p>
+    </div>
+    <p class="tool-note">Safe &amp; instant activation powered by Razorpay. No account or login required.</p>
+  </dialog>
+
+  <dialog id="proActivatedDialog" class="membership-dialog" aria-labelledby="proActivatedTitle">
+    <button class="dialog-close" type="button" onclick="closeMembershipDialog('proActivatedDialog')">Close</button>
+    <span class="eyebrow">Payment confirmed</span>
+    <h2 id="proActivatedTitle">Pro Activated!</h2>
+    <p class="dialog-content" id="proActivatedDetails"></p>
+    <div class="field">
+      <label for="proActivationCode">Your Activation Code</label>
+      <input id="proActivationCode" class="input" type="text" readonly>
+    </div>
+    <button class="btn-primary" type="button" onclick="copyProActivationCode()">Copy Activation Code</button>
+    <p class="membership-status" id="proActivatedStatus" aria-live="polite"></p>
   </dialog>
 
   <dialog id="accountDashboardDialog" class="membership-dialog account-drawer" aria-labelledby="accountDashboardTitle">
     <button class="dialog-close" type="button" onclick="closeMembershipDialog('accountDashboardDialog')">Close</button>
     <span class="eyebrow">Your StudioBox account</span><h2 id="accountDashboardTitle">Account dashboard</h2>
     <p class="account-payment-success" id="accountPaymentSuccess" role="status" aria-live="polite" hidden></p>
-    <div class="stats-grid"><div class="stat-card"><div class="stat-num" id="dashboardCreditCount">5/5</div><div class="stat-label">AI credits today</div></div><div class="stat-card"><div class="stat-num" id="dashboardPlanName">Free</div><div class="stat-label">Subscription</div></div><div class="stat-card"><div class="stat-num" id="dashboardUserName">Guest</div><div class="stat-label">Signed-in profile</div></div></div>
+    <div class="stats-grid"><div class="stat-card"><div class="stat-num" id="dashboardCreditCount">Pro required</div><div class="stat-label">AI access</div></div><div class="stat-card"><div class="stat-num" id="dashboardPlanName">Free</div><div class="stat-label">Plan</div></div><div class="stat-card"><div class="stat-num" id="dashboardUserName">Guest</div><div class="stat-label">Profile</div></div></div>
     <div class="account-membership-panel" aria-label="Account and plan details">
       <p><strong>Email:</strong> <span id="accountDashboardEmail">Not signed in</span></p>
       <p id="accountPlanExpiry">No active plan expiry.</p>
@@ -2837,12 +2858,12 @@
 
   <script src="tool-seo-content.js"></script>
   <script src="web-tools.js"></script>
-  <script src="ai-experience.js?v=ai-experience-3"></script>
-  <script src="studio-membership.js?v=studio-membership-2"></script>
+  <script src="ai-experience.js?v=ai-experience-4"></script>
+  <script src="studio-membership.js?v=studio-membership-3"></script>
   <script src="ai-exam-tools.js?v=ai-exam-tools-2"></script>
   <script src="creator-studio.js"></script>
   <script src="global-tools.js?v=global-tools-4"></script>
-  <script src="pdf-converters.js?v=pdf-converters-7"></script>
+  <script src="pdf-converters.js?v=pdf-converters-8"></script>
   <script type="module" src="pdf-security.js?v=pdf-security-2"></script>
   <script type="module" src="pdf-form-editor.js?v=pdf-form-1"></script>
   <script>
@@ -4304,8 +4325,8 @@
       'Switch to Hindi': 'हिंदी पर जाएँ',
       'Install app': 'ऐप इंस्टॉल करें',
       'Thoughtful tools. Less busywork.': 'स्मार्ट टूल। कम मेहनत।',
-      'A little more done, every day.': 'हर दिन, थोड़ा और काम पूरा।',
-      'Your all-in-one space for creating, converting, and getting everyday work done — with your files processed right in your browser.': 'बनाने, बदलने और रोज़मर्रा के काम पूरे करने की एक जगह — आपकी फ़ाइलें सीधे ब्राउज़र में प्रोसेस होती हैं।',
+      'Free PDF, Image & Student Tools for Everyday Work': 'रोज़मर्रा के काम के लिए मुफ़्त PDF, इमेज और छात्र टूल',
+      'Convert PDF files, edit images, prepare student documents, and create everyday content with free online tools.': 'मुफ़्त ऑनलाइन टूल से PDF बदलें, इमेज संपादित करें, छात्र दस्तावेज़ तैयार करें और रोज़मर्रा की सामग्री बनाएँ।',
       'Drop one or more Photo, PDF, Video, or Audio files here to start instantly': 'तुरंत शुरू करने के लिए एक या अधिक फ़ोटो, PDF, वीडियो या ऑडियो फ़ाइलें यहाँ छोड़ें',
       'Files stay on your device. Supports PDF, JPG, PNG, WebP, MP4, MOV, MP3, and WAV. Drop one file type per batch.': 'फ़ाइलें आपके डिवाइस पर रहती हैं। PDF, JPG, PNG, WebP, MP4, MOV, MP3 और WAV समर्थित हैं। हर बैच में एक ही फ़ाइल प्रकार डालें।',
       'Choose files': 'फ़ाइलें चुनें',
@@ -4324,7 +4345,7 @@
       'Open exam resizer': 'परीक्षा इमेज रिसाइज़र खोलें',
       'Download on Google Play': 'Google Play से डाउनलोड करें',
       'AI Studio': 'AI Studio',
-      "Browser-based image tools and AI writing, document, and audio helpers. Requests run through StudioBox's secure server; no personal API key is required.": 'ब्राउज़र-आधारित इमेज टूल और AI लेखन, दस्तावेज़ और ऑडियो टूल। अनुरोध StudioBox के सुरक्षित सर्वर से चलते हैं; व्यक्तिगत API कुंजी की आवश्यकता नहीं है।',
+      'AI image, writing, document, and audio tools. No setup or separate AI account is needed.': 'AI इमेज, लेखन, दस्तावेज़ और ऑडियो टूल। किसी सेटअप या अलग AI खाते की ज़रूरत नहीं है।',
       'AI WORKSPACE': 'AI कार्यक्षेत्र',
       'Try background remover →': 'बैकग्राउंड हटाएँ →',
       'Creator Studio': 'क्रिएटर स्टूडियो',
@@ -4354,7 +4375,7 @@
       'Base64 Encoder / Decoder': 'Base64 एन्कोडर / डिकोडर',
       'UPI Payment QR': 'UPI भुगतान QR',
       'Bio & Hashtag Generator': 'बायो और हैशटैग जनरेटर',
-      'A little more done, every day.': 'हर दिन, थोड़ा और काम पूरा।',
+      'Free PDF, Image & Student Tools for Everyday Work': 'रोज़मर्रा के काम के लिए मुफ़्त PDF, इमेज और छात्र टूल',
       'Open tool': 'टूल खोलें',
       'Open the tool': 'टूल खोलें',
       'Open tool page': 'टूल पेज खोलें',
@@ -5358,6 +5379,10 @@
 
     // Switch the active tool and keep the query route, metadata, and visible heading in sync.
     function switchTool(toolId, btn, options = {}) {
+      if ((toolId.startsWith('ai-') || toolId === 'remove-bg') && !window.StudioBoxMembership?.isPro()) {
+        window.openProModal?.();
+        return;
+      }
       if (toolId === 'pdf-studio' && !options.pdfModeConfigured) {
         configurePDFStudioMode('pdf-studio', options);
         return;
