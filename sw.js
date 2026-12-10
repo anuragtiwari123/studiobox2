@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'StudioBox-pwa-';
-const CACHE_NAME = `${CACHE_PREFIX}v38`;
+const CACHE_NAME = `${CACHE_PREFIX}v39`;
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -32,7 +32,7 @@ const PRECACHE_URLS = [
   './pdf-security.js?v=pdf-security-2',
   './pdf-form-editor.js?v=pdf-form-1',
   './creator-studio.js',
-  './studio-membership.js?v=studio-membership-4',
+  './studio-membership.js?v=studio-membership-5',
   './widgets/age-calculator.html',
   './widgets/qr-code-generator.html',
   './auth-pages.css',

@@ -550,8 +550,23 @@
       headers,
       body: JSON.stringify(payload)
     });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(result.error || 'Could not complete checkout. Please try again.');
+    const responseText = await response.text();
+    let result = null;
+    try {
+      result = responseText ? JSON.parse(responseText) : null;
+    } catch (error) {
+      console.warn('The StudioBox service returned an unreadable response.', error);
+    }
+    const serviceError = typeof result?.error === 'string' ? result.error : '';
+    if (!response.ok) {
+      if (response.status === 404 && endpoint === WORKER_ENDPOINTS.createOrder) {
+        throw new Error('Secure checkout is not connected on this website yet. No payment was taken; please try again later.');
+      }
+      throw new Error(serviceError || 'Could not complete this request. Please try again later.');
+    }
+    if (!result || typeof result !== 'object' || Array.isArray(result)) {
+      throw new Error('The secure service returned an unexpected response. Please try again later.');
+    }
     return result;
   }
 

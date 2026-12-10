@@ -8,6 +8,10 @@
 		"FIREBASE_API_KEY": "AIzaSyAfUm6qlm6oGR-VaT1BEcFZFe-eKiNIUSE",
 		"FIREBASE_PROJECT_ID": "studiobox-ea9e8"
 	},
+	"routes": [
+		{ "pattern": "studiobox.in/api/*", "zone_name": "studiobox.in" },
+		{ "pattern": "www.studiobox.in/api/*", "zone_name": "studiobox.in" }
+	],
 	"assets": {
 		"directory": ".",
 		"binding": "ASSETS",
