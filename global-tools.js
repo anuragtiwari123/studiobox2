@@ -287,7 +287,7 @@
     card.className = 'card global-tool-workspace';
     const privacy = document.createElement('div');
     privacy.className = 'offline-tool-badge';
-    privacy.textContent = definitions[tool.id].local ? '🔒 100% Client-Side Privacy — Files stay on your device' : '🔒 Browser workspace — text is processed only when you submit';
+    privacy.textContent = definitions[tool.id].local ? '🔒 Your files stay private on this device' : '🔒 Your text is processed only when you submit';
     const form = document.createElement('form');
     form.className = 'global-tool-form';
     form.noValidate = false;
@@ -1305,7 +1305,7 @@
       if (!section.querySelector('input[type="file"], audio, video')) return;
       const badge = document.createElement('span');
       badge.className = 'offline-tool-badge';
-      badge.textContent = '🔒 100% Client-Side Privacy — Files stay on your device';
+      badge.textContent = '🔒 Your files stay private on this device';
       section.querySelector('.page-header')?.appendChild(badge);
     });
   }

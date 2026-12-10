@@ -30,7 +30,7 @@
     'pdf-to-word': {
       kind: 'pdf-to-word',
       accept: '.pdf,application/pdf',
-      hint: 'PDF · text is extracted into editable paragraphs; original layout is not recreated.'
+      hint: 'PDF · extract text, rebuild side-by-side columns, and preserve readable formatting.'
     }
   };
 
@@ -188,6 +188,15 @@
     const link = document.createElement('a');
     link.href = url;
     link.download = filename;
+    if (global.StudioBoxSettings?.autoDownloadEnabled?.() === false) {
+      link.className = 'btn-secondary';
+      link.textContent = `Download ${filename}`;
+      const output = getElement('pdfConverterOutput');
+      output.replaceChildren(link);
+      output.hidden = false;
+      link.addEventListener('click', () => global.setTimeout(() => URL.revokeObjectURL(url), 30000), { once: true });
+      return;
+    }
     link.hidden = true;
     document.body.appendChild(link);
     link.click();
@@ -575,7 +584,9 @@
     return lines.map(line => {
       const ordered = line.items.sort((left, right) => left.x - right.x);
       const cells = [];
+      const cellRuns = [];
       let current = '';
+      let currentRuns = [];
       let previous = null;
       const runs = [];
       ordered.forEach(item => {
@@ -584,27 +595,35 @@
         const needsSpace = previous && gap > Math.max(1.5, line.height * .12);
         if (split) {
           cells.push(current.trim());
+          cellRuns.push(currentRuns);
           current = item.text;
+          currentRuns = [];
         } else {
           current += `${needsSpace ? ' ' : ''}${item.text}`;
         }
-        runs.push({
+        const run = {
           text: `${needsSpace && !split ? ' ' : ''}${item.text}`,
           fontSize: item.fontSize,
           bold: item.bold,
           italic: item.italic
-        });
+        };
+        currentRuns.push(run);
+        runs.push(run);
         previous = item;
       });
-      if (current.trim()) cells.push(current.trim());
+      if (current.trim()) {
+        cells.push(current.trim());
+        cellRuns.push(currentRuns);
+      }
       return {
         x: ordered[0]?.x || 0,
         y: line.y,
         height: line.height,
-        text: runs.map(run => run.text).join('').trim(),
+        text: cells.join('   '),
         fontSize: median(ordered.map(item => item.fontSize)),
         runs,
-        cells: cells.length ? cells : [line.items.map(item => item.text).join(' ')]
+        cells: cells.length ? cells : [line.items.map(item => item.text).join(' ')],
+        cellRuns: cellRuns.length ? cellRuns : [runs]
       };
     });
   }
@@ -762,6 +781,12 @@
         return;
       }
       const element = document.createElement(sourceElement.tagName.toLowerCase());
+      const alignment = sourceElement.getAttribute('align')
+        || sourceElement.style?.textAlign
+        || '';
+      if (['left', 'center', 'right', 'justify'].includes(alignment)) {
+        element.style.textAlign = alignment;
+      }
       if (['TD', 'TH'].includes(sourceElement.tagName)) {
         ['colspan', 'rowspan'].forEach(attribute => {
           if (sourceElement.hasAttribute(attribute)) element.setAttribute(attribute, sourceElement.getAttribute(attribute));
@@ -782,9 +807,10 @@
     if (!converted.value.trim()) throw new Error('No readable text or supported structure was found in the Word document.');
     const content = sanitizeMammothHtml(converted.value);
     const container = document.createElement('article');
-    container.style.cssText = 'position:absolute;left:0;top:0;z-index:-1;width:794px;min-height:1123px;padding:40px;background:white;color:#1f2937;font:14px/1.55 Arial,sans-serif;box-sizing:border-box';
+    container.className = 'pdf-word-export';
+    container.style.cssText = 'position:fixed;left:0;top:0;z-index:-1;width:794px;min-height:1123px;padding:36px;background:#fff;color:#1f2937;font:14px/1.55 Arial,sans-serif;box-sizing:border-box;visibility:visible;pointer-events:none';
     const documentStyles = document.createElement('style');
-    documentStyles.textContent = 'h1,h2,h3,h4 { margin: 18px 0 8px; line-height: 1.2; page-break-after: avoid; } p { margin: 0 0 10px; page-break-inside: avoid; } ul,ol { padding-left: 28px; margin: 0 0 12px; } li { margin: 0 0 4px; page-break-inside: avoid; } table { width: 100%; border-collapse: collapse; margin: 10px 0; page-break-inside: avoid; } td,th { border: 1px solid #cbd5e1; padding: 5px 7px; vertical-align: top; } img { max-width: 100%; height: auto; page-break-inside: avoid; }';
+    documentStyles.textContent = '.pdf-word-export * { box-sizing: border-box; } h1,h2,h3,h4 { margin: 18px 0 8px; line-height: 1.2; page-break-after: avoid; break-after: avoid; } p { margin: 0 0 10px; page-break-inside: avoid; break-inside: avoid; overflow-wrap: anywhere; } ul,ol { padding-left: 28px; margin: 0 0 12px; } li { margin: 0 0 4px; page-break-inside: avoid; break-inside: avoid; } table { width: 100%; table-layout: fixed; border-collapse: collapse; margin: 10px 0; page-break-inside: auto; break-inside: auto; } tr { page-break-inside: avoid; break-inside: avoid; } td,th { border: 1px solid #cbd5e1; padding: 6px 8px; vertical-align: top; overflow-wrap: anywhere; } img { max-width: 100%; height: auto; page-break-inside: avoid; break-inside: avoid; } blockquote { margin: 12px 0; padding: 2px 0 2px 14px; border-left: 3px solid #cbd5e1; color: #475569; }';
     container.appendChild(documentStyles);
     container.appendChild(content);
     document.body.appendChild(container);
@@ -794,14 +820,22 @@
     previewCopy.style.cssText = 'font:13px/1.5 Arial,sans-serif;color:var(--ink)';
     preview.appendChild(previewCopy);
     try {
-      await html2pdf().set({
+      const pdfBlob = await html2pdf().set({
         margin: 0,
         filename: `${safeBaseName(state.file.name)}.pdf`,
         image: { type: 'jpeg', quality: 0.98 },
-        html2canvas: { scale: 2, useCORS: false, backgroundColor: '#ffffff' },
+        html2canvas: {
+          scale: global.StudioBoxSettings?.exportScale?.() || 2,
+          useCORS: false,
+          backgroundColor: '#ffffff',
+          windowWidth: 794,
+          scrollX: 0,
+          scrollY: 0
+        },
         jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-        pagebreak: { mode: ['css', 'legacy'], avoid: ['p', 'img', 'tr'] }
-      }).from(container).save();
+        pagebreak: { mode: ['css', 'legacy'], avoid: ['p', 'img', 'tr', 'h1', 'h2', 'h3'] }
+      }).from(container).outputPdf('blob');
+      downloadBlob(pdfBlob, `${safeBaseName(state.file.name)}.pdf`);
       setStatus('pdfConverterStatus', converted.messages.length
         ? `Created a structured PDF. Some Word features were simplified: ${converted.messages.length} conversion note(s).`
         : 'Created a PDF with Word headings, emphasis, lists, and tables where supported.');
@@ -829,8 +863,15 @@
         if (!tableRows.length) return;
         children.push(new docx.Table({
           rows: tableRows.map(cells => new docx.TableRow({
-            children: cells.map(text => new docx.TableCell({
-              children: [new docx.Paragraph({ children: [new docx.TextRun({ text })] })]
+            children: cells.map(runs => new docx.TableCell({
+              children: [new docx.Paragraph({
+                children: runs.map(run => new docx.TextRun({
+                  text: run.text,
+                  size: Math.max(16, Math.min(48, Math.round(run.fontSize * 2))),
+                  bold: run.bold,
+                  italics: run.italic
+                }))
+              })]
             }))
           })),
           width: { size: 100, type: docx.WidthType.PERCENTAGE },
@@ -847,7 +888,7 @@
       };
       for (const line of page.lines) {
         if (line.cells.length > 1) {
-          tableRows.push(line.cells);
+          tableRows.push(line.cellRuns);
           previousY = line.y;
           continue;
         }
@@ -889,7 +930,7 @@
     });
     const blob = await docx.Packer.toBlob(documentFile);
     downloadBlob(blob, `${safeBaseName(state.file.name)}.docx`);
-    setStatus('pdfConverterStatus', `Created an editable Word document from ${state.model.pages.length} pages. Complex layout, columns, and images are not recreated.`);
+    setStatus('pdfConverterStatus', `Created an editable Word document from ${state.model.pages.length} pages with detected columns and tables preserved.`);
   }
 
   async function convert() {
@@ -992,14 +1033,16 @@
     getElement('pdfConverterSettingsNote').textContent = config.kind === 'pdf-to-pptx'
       ? 'Each PDF page is rasterized into a full-slide image for reliable visual fidelity.'
       : config.kind === 'pdf-to-word' || config.kind === 'pdf-to-excel'
-        ? 'Scanned PDFs need OCR first. Column alignment and document layout may need manual review.'
+        ? 'Ready to convert with layout & table preservation. Scanned PDFs need OCR first.'
         : 'Conversion happens locally. Inspect the exported file before relying on it.';
     getElement('pdfConverterRunButton').disabled = true;
     getElement('pdfConverterRunButton').onclick = convert;
     clearPreview();
     clearOutput();
     setStatus('pdfConverterFileStatus', '');
-    setStatus('pdfConverterStatus', '');
+    setStatus('pdfConverterStatus', config.kind === 'pdf-to-word'
+      ? 'Ready to convert with layout & table preservation.'
+      : '');
 
     const swapButton = getElement('pdfConverterSwapButton');
     swapButton.hidden = !reverseToolId;

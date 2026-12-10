@@ -99,7 +99,7 @@ function setupLoginNotifications(form) {
         : Notification.permission;
       if (permission !== 'granted') {
         control.checked = false;
-        setAuthMessage(form, 'Notifications were not allowed. You can still sign in normally.', true);
+        setAuthMessage(form, 'Desktop notifications are off. You can still sign in normally.');
         return;
       }
       localStorage.setItem(loginNotificationKey, 'true');
@@ -399,7 +399,9 @@ function setupGoogleSignIn(button) {
     button.disabled = true;
     setAuthMessage(form, 'Connecting to Google…');
     try {
-      await signInWithPopup(auth, new GoogleAuthProvider());
+      const provider = new GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' });
+      await signInWithPopup(auth, provider);
       await notifySuccessfulLogin();
       window.location.assign(new URL('index.html', window.location.href).href);
     } catch (error) {
@@ -410,6 +412,7 @@ function setupGoogleSignIn(button) {
   });
 }
 
+window.StudioBoxSignOut = () => signOut(auth);
 document.querySelectorAll('[data-auth-form]').forEach(setupEmailLinkForm);
 document.querySelectorAll('[data-password-reset-form]').forEach(setupPasswordResetForm);
 document.querySelectorAll('[data-google-signin]').forEach(setupGoogleSignIn);

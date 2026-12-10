@@ -2,6 +2,7 @@
   const FREE_DAILY_CREDITS = 5;
   const STORAGE_PREFIX = 'StudioBox-membership-v1:';
   const ACTIVATION_CODE_KEY = 'StudioBox-activation-code-v1';
+  const SETTINGS_KEY = 'StudioBox-settings-v1';
   const WORKER_ENDPOINTS = Object.freeze({
     createOrder: '/api/razorpay/create-order',
     verifyPayment: '/api/razorpay/verify-payment',
@@ -21,6 +22,7 @@
   let verifiedPaymentId = '';
   let verifiedAt = '';
   let subscriptionRequestId = 0;
+  let authStateReady = false;
 
   function localDateKey() {
     const parts = new Intl.DateTimeFormat('en-CA', {
@@ -31,6 +33,141 @@
     }).formatToParts(new Date());
     const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
     return `${values.year}-${values.month}-${values.day}`;
+  }
+
+  function openSettingsDialog() {
+    const dialog = document.getElementById('settingsDialog');
+    if (!dialog) return;
+    const settings = readSettings();
+    const get = id => document.getElementById(id);
+    let regionMode = 'global';
+    let themeMode = 'system';
+    try {
+      regionMode = localStorage.getItem('StudioBox-region-mode') || 'global';
+      themeMode = localStorage.getItem('StudioBox-theme') || 'system';
+    } catch (error) {
+      console.warn('Could not read the saved region or theme preference.', error);
+    }
+    if (get('settingsExportFormat')) get('settingsExportFormat').value = settings.exportFormat || 'match';
+    if (get('settingsExportQuality')) get('settingsExportQuality').value = settings.quality || 'standard';
+    if (get('settingsRegion')) get('settingsRegion').value = regionMode;
+    if (get('settingsAutoDownload')) get('settingsAutoDownload').checked = settings.autoDownload !== false;
+    if (get('settingsTheme')) get('settingsTheme').value = themeMode;
+    const qualityInput = get('quality');
+    if (qualityInput) qualityInput.value = settings.quality === 'hd' ? '95' : '80';
+    const formatSelect = get('imageFormatSelect');
+    const formatMap = { jpeg: 'image/jpeg', png: 'image/png' };
+    if (formatSelect && !formatSelect.dataset.userSelected && formatMap[settings.exportFormat]) {
+      formatSelect.value = formatMap[settings.exportFormat];
+    }
+    renderHistory();
+    if (!dialog.open) dialog.showModal();
+  }
+
+  function saveSettingsField(field, value) {
+    const settings = readSettings();
+    settings[field] = value;
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+      setStatus('settingsStatus', 'Preferences saved on this device.', false);
+      return true;
+    } catch (error) {
+      console.error('Could not save StudioBox preferences.', error);
+      setStatus('settingsStatus', 'Could not save this preference in your browser.', true);
+      return false;
+    }
+  }
+
+  function updateSetting(field, value) {
+    if (!saveSettingsField(field, value)) return;
+    if (field === 'region') {
+      const button = document.getElementById('regionToggle');
+      const desiredRegion = value === 'india' ? 'india' : 'global';
+      const isIndia = button?.getAttribute('aria-pressed') === 'true';
+      if (button && isIndia !== (desiredRegion === 'india')) button.click();
+    } else if (field === 'theme') {
+      try {
+        localStorage.setItem('StudioBox-theme', value);
+      } catch (error) {
+        console.error('Could not save the selected theme.', error);
+        setStatus('settingsStatus', 'Could not save the theme preference in this browser.', true);
+        return;
+      }
+      window.StudioBoxApplyTheme?.(value);
+    } else if (field === 'quality') {
+      const qualityInput = document.getElementById('quality');
+      if (qualityInput) qualityInput.value = value === 'hd' ? '95' : '80';
+    } else if (field === 'exportFormat') {
+      const formatSelect = document.getElementById('imageFormatSelect');
+      const formats = { jpeg: 'image/jpeg', png: 'image/png' };
+      if (formatSelect) {
+        formatSelect.dataset.userSelected = 'false';
+        if (formats[value]) formatSelect.value = formats[value];
+        window.prepareImageFormatConversion?.();
+      }
+    } else if (field === 'autoDownload') {
+      window.dispatchEvent(new CustomEvent('StudioBoxSettingsChanged'));
+    }
+  }
+
+  function clearRecentHistory() {
+    try {
+      localStorage.removeItem('StudioBox-recent-tools');
+      renderHistory();
+      window.StudioBoxRenderRecentTools?.();
+      setStatus('settingsStatus', 'Recent tool history cleared.', false);
+    } catch (error) {
+      console.error('Could not clear recent StudioBox history.', error);
+      setStatus('settingsStatus', 'Could not clear recent history in this browser.', true);
+    }
+  }
+
+  async function clearCachedFilesAndHistory() {
+    if (!window.confirm('Clear recent tool history and this app’s offline copies from this device?')) return;
+    clearRecentHistory();
+    if (!('caches' in window)) {
+      setStatus('settingsStatus', 'History cleared. Offline storage is not available in this browser.', false);
+      return;
+    }
+    try {
+      const cacheNames = await caches.keys();
+      await Promise.all(cacheNames
+        .filter(name => name.startsWith('StudioBox-pwa-'))
+        .map(name => caches.delete(name)));
+      setStatus('settingsStatus', 'Recent history and offline copies cleared.', false);
+    } catch (error) {
+      console.error('Could not clear StudioBox offline copies.', error);
+      setStatus('settingsStatus', 'History was cleared, but offline copies could not be removed.', true);
+    }
+  }
+
+  async function signOutFromDashboard() {
+    if (typeof window.StudioBoxSignOut !== 'function') {
+      setStatus('accountDashboardStatus', 'Sign out is available after you connect an account.', false);
+      return;
+    }
+    try {
+      await window.StudioBoxSignOut();
+      closeMembershipDialog('accountDashboardDialog');
+    } catch (error) {
+      console.error('StudioBox sign-out failed.', error);
+      setStatus('accountDashboardStatus', 'Could not sign out. Please try again.', true);
+    }
+  }
+
+  async function copyAccountActivationCode() {
+    const code = document.getElementById('accountDashboardActivationCode')?.value || '';
+    if (!code) {
+      setStatus('accountDashboardStatus', 'No activation code is saved in this browser.', false);
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(code);
+      setStatus('accountDashboardStatus', 'Activation code copied.', false);
+    } catch (error) {
+      console.error('Could not copy the account activation code.', error);
+      setStatus('accountDashboardStatus', 'Select and copy the activation code above.', true);
+    }
   }
 
   function storageKey() {
@@ -88,6 +225,12 @@
     }));
   }
 
+  function dispatchMembershipReady(verified) {
+    window.dispatchEvent(new CustomEvent('StudioBoxMembershipReady', {
+      detail: { verified, isPro: isPro() }
+    }));
+  }
+
   function isPro() {
     return verifiedPro && (!verifiedExpiresAt || Date.parse(verifiedExpiresAt) > Date.now());
   }
@@ -98,6 +241,28 @@
 
   function getActivationCode() {
     return isPro() ? savedActivationCode() : '';
+  }
+
+  function readSettings() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
+      return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
+    } catch (error) {
+      console.warn('Could not read StudioBox preferences.', error);
+      return {};
+    }
+  }
+
+  function autoDownloadEnabled() {
+    return readSettings().autoDownload !== false;
+  }
+
+  function exportScale() {
+    return readSettings().quality === 'hd' ? 3 : 2;
+  }
+
+  function exportFormat() {
+    return readSettings().exportFormat || 'match';
   }
 
   async function consumeAI() {
@@ -144,7 +309,7 @@
       body: JSON.stringify({ activationCode: code })
     });
     const status = await result.json().catch(() => ({}));
-    if (!result.ok) throw new Error(status.error || `Membership service returned HTTP ${result.status}.`);
+    if (!result.ok) throw new Error(status.error || 'Could not confirm this activation code. Check your connection and try again.');
     if (status.verified !== true || status.isPro !== true) {
       throw new Error('This activation code is invalid or has expired.');
     }
@@ -166,16 +331,20 @@
       try {
         const status = await restoreWithActivationCode(activationCode);
         if (requestId !== subscriptionRequestId) return;
+        dispatchMembershipReady(true);
         setStatus('accountDashboardStatus', `${status.plan} is active in this browser.`, false);
       } catch (error) {
         console.warn('Could not restore StudioBox Pro with the saved activation code.', error);
         if (requestId === subscriptionRequestId) {
+          dispatchMembershipReady(false);
           setStatus('accountDashboardStatus', error.message || 'Could not restore Pro access. Check your connection and try again.', true);
         }
       }
       return;
     }
     if (!user.uid || user.uid === 'guest') {
+      if (!authStateReady) return;
+      dispatchMembershipReady(true);
       setStatus('accountDashboardStatus', 'Enter your activation code to restore Pro access.', false);
       return;
     }
@@ -188,6 +357,7 @@
       const status = await authorizedRequest(WORKER_ENDPOINTS.subscriptionStatus, {}, token);
       if (requestId !== subscriptionRequestId) return;
       applyVerifiedMembership(status, '');
+      dispatchMembershipReady(true);
       setStatus(
         'accountDashboardStatus',
         verifiedPro ? `${verifiedPlan} access is active on this account.` : 'No active Pro plan was found on this account.',
@@ -196,7 +366,8 @@
     } catch (error) {
       console.warn('Could not refresh the verified StudioBox subscription.', error);
       if (requestId === subscriptionRequestId) {
-        setStatus('accountDashboardStatus', 'We couldn’t check your membership just now. Check your connection and try again.', true);
+        dispatchMembershipReady(false);
+        setStatus('accountDashboardStatus', 'Plan details could not be refreshed. Your saved activation code is still available.', false);
       }
     }
   }
@@ -227,10 +398,42 @@
     if (dashboardPlan) dashboardPlan.textContent = record.plan;
     if (dashboardUser) dashboardUser.textContent = user.displayName || user.email || 'Guest';
     const accountEmail = document.getElementById('accountDashboardEmail');
+    const accountName = document.getElementById('accountDashboardName');
+    const accountAvatar = document.getElementById('accountDashboardAvatar');
+    const accountActivationCode = document.getElementById('accountDashboardActivationCode');
+    const accountFavoritesCount = document.getElementById('accountFavoritesCount');
+    const signOutButton = document.getElementById('accountSignOutButton');
     const accountExpiry = document.getElementById('accountPlanExpiry');
     const accountPaymentReference = document.getElementById('accountPaymentReference');
     const paymentNotice = document.getElementById('accountPaymentSuccess');
     if (accountEmail) accountEmail.textContent = user.email || 'No email address is linked to this account.';
+    if (signOutButton) signOutButton.hidden = !user.uid || user.uid === 'guest';
+    if (accountName) accountName.textContent = user.displayName || user.email || 'Guest';
+    if (accountAvatar) {
+      accountAvatar.textContent = (user.displayName || user.email || 'S').trim().charAt(0).toUpperCase() || 'S';
+      let avatarUrl = '';
+      try {
+        const parsedAvatarUrl = new URL(user.photoURL);
+        if (['https:', 'http:'].includes(parsedAvatarUrl.protocol)) avatarUrl = parsedAvatarUrl.href;
+      } catch {
+        avatarUrl = '';
+      }
+      accountAvatar.style.backgroundImage = avatarUrl ? `url("${avatarUrl}")` : '';
+      accountAvatar.classList.toggle('has-image', Boolean(avatarUrl));
+    }
+    if (accountActivationCode) accountActivationCode.value = savedActivationCode();
+    if (accountFavoritesCount) {
+      const favorites = new Set();
+      ['StudioBox-favorites', 'StudioBox-lab-favorites'].forEach(key => {
+        try {
+          const stored = JSON.parse(localStorage.getItem(key) || '[]');
+          if (Array.isArray(stored)) stored.filter(value => typeof value === 'string').forEach(value => favorites.add(value));
+        } catch (error) {
+          console.warn(`Could not read saved items from ${key}.`, error);
+        }
+      });
+      accountFavoritesCount.textContent = String(favorites.size);
+    }
     if (accountExpiry) {
       const expiry = verifiedExpiresAt ? new Date(verifiedExpiresAt) : null;
       accountExpiry.textContent = expiry && Number.isFinite(expiry.getTime())
@@ -279,7 +482,7 @@
       history = Array.isArray(saved) ? saved.filter(value => typeof value === 'string').slice(0, 8) : [];
     } catch (error) {
       console.warn('Could not read recent StudioBox tools.', error);
-      setStatus('accountDashboardStatus', 'Recent tool history could not be read.', true);
+      setStatus('settingsStatus', 'Recent tool history could not be read.', true);
     }
     const friendlyNames = {
       'mockup-studio': 'AI Prompt-to-Screenshot & Mockup Studio',
@@ -302,7 +505,7 @@
       button.type = 'button';
       button.textContent = title;
       button.addEventListener('click', () => {
-        closeMembershipDialog('accountDashboardDialog');
+        closeMembershipDialog('settingsDialog');
         if (toolId === 'thumbnail' && mode) window.openCreativeStudio?.(mode);
         else window.switchTool?.(toolId);
       });
@@ -313,7 +516,6 @@
 
   function openAccountDashboard({ refresh = true } = {}) {
     renderMembership();
-    renderHistory();
     const dialog = document.getElementById('accountDashboardDialog');
     if (!dialog.open) dialog.showModal();
     if (refresh) refreshVerifiedSubscription();
@@ -349,7 +551,7 @@
       body: JSON.stringify(payload)
     });
     const result = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(result.error || `Payment service returned HTTP ${response.status}.`);
+    if (!response.ok) throw new Error(result.error || 'Could not complete checkout. Please try again.');
     return result;
   }
 
@@ -362,12 +564,14 @@
     }
     setStatus('proCheckoutStatus', 'Creating a secure checkout order…');
     try {
-      const order = await authorizedRequest(WORKER_ENDPOINTS.createOrder, { planId }, '');
+      const getIdToken = window.StudioBoxAuth?.getIdToken;
+      const token = typeof getIdToken === 'function' ? await getIdToken() : '';
+      const order = await authorizedRequest(WORKER_ENDPOINTS.createOrder, { planId }, token);
       if (!order.orderId || !Number.isInteger(order.amount) || order.amount <= 0) {
-        throw new Error('The order service returned an invalid order. No payment was started.');
+        throw new Error('Secure checkout could not start. No payment was taken.');
       }
       if (!order.keyId || order.keyId !== config.razorpayKeyId) {
-        throw new Error('The checkout key does not match the secure order service. No payment was started.');
+        throw new Error('Secure checkout is unavailable right now. No payment was taken.');
       }
       await loadRazorpay();
       let paymentHandlerStarted = false;
@@ -387,7 +591,7 @@
               planId,
               orderId: order.orderId,
               payment
-            }, '');
+            }, token);
             if (verified.verified !== true || verified.isPro !== true) {
               throw new Error('The payment could not be verified. Pro access has not been enabled.');
             }
@@ -479,11 +683,19 @@
 
   window.StudioBoxMembership = { isPro, remainingCredits, getActivationCode, consumeAI };
   window.addEventListener('StudioBoxAuthChanged', event => {
+    authStateReady = true;
     user = event.detail ? { ...user, ...event.detail } : { uid: 'guest', displayName: 'Guest', email: '', phoneNumber: '', photoURL: '' };
     refreshVerifiedSubscription();
   });
   window.addEventListener('DOMContentLoaded', () => {
     renderMembership();
+    const settings = readSettings();
+    const qualityInput = document.getElementById('quality');
+    if (qualityInput) qualityInput.value = settings.quality === 'hd' ? '95' : '80';
+    const formatSelect = document.getElementById('imageFormatSelect');
+    const format = { jpeg: 'image/jpeg', png: 'image/png' }[settings.exportFormat];
+    if (formatSelect && format) formatSelect.value = format;
+    window.prepareImageFormatConversion?.();
     refreshVerifiedSubscription();
   });
   window.addEventListener('storage', event => {
@@ -493,9 +705,16 @@
     openProModal,
     closeMembershipDialog,
     openAccountDashboard,
+    openSettingsDialog,
+    updateSetting,
+    clearRecentHistory,
+    clearCachedFilesAndHistory,
+    signOutFromDashboard,
+    copyAccountActivationCode,
     refreshStudioBoxMembership: refreshVerifiedSubscription,
     startProCheckout,
     restoreProFromCode,
     copyProActivationCode
   });
+  window.StudioBoxSettings = { autoDownloadEnabled, exportScale, exportFormat };
 })();

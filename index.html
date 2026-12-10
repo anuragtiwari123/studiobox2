@@ -24,7 +24,8 @@
   <link rel="icon" href="pwa-icon.svg" type="image/svg+xml">
   <script>
     try {
-      if (localStorage.getItem('StudioBox-theme') === 'dark') {
+      const savedTheme = localStorage.getItem('StudioBox-theme') || 'system';
+      if (savedTheme === 'dark' || (savedTheme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
         document.documentElement.setAttribute('data-theme', 'dark');
         document.querySelector('meta[name="theme-color"]').content = '#0f172a';
       }
@@ -34,7 +35,7 @@
   </script>
   <script src="site-config.js" defer></script>
   <script type="module" src="firebase-auth.js"></script>
-  <script src="ads.js" defer></script>
+  <script src="ads.js?v=ads-safe-1" defer></script>
   <style>
     :root {
       color-scheme: light;
@@ -193,11 +194,24 @@
     .preset-pill:hover, .preset-pill:focus-visible { border-color: var(--green); background: #ecfdf5; }
     .preset-requirements { margin: 10px 0 14px; padding: 10px 12px; border: 1px solid #6ee7b7; border-radius: 10px; background: #ecfdf5; color: #065f46; font-size: 12px; line-height: 1.55; }
     [data-theme="dark"] .preset-requirements { border-color: #24634d; background: #10281f; color: #a7f3d0; }
+    #studentImageRequirements { overflow-wrap: anywhere; font-size: 13px; font-weight: 650; line-height: 1.65; }
     .color-input { width: 52px; height: 42px; padding: 3px; border: 1px solid var(--line); border-radius: 8px; background: var(--white); }
     .color-palette { display: flex; gap: 8px; margin: 12px 0; }
     .color-swatch { flex: 1; min-width: 38px; height: 48px; border: 1px solid var(--line); border-radius: 7px; cursor: pointer; }
     .gradient-preview { height: 120px; border-radius: 10px; border: 1px solid var(--line); }
     .thumbnail-preview { display: block; width: 100%; max-height: 420px; object-fit: contain; border-radius: 10px; background: var(--paper); }
+    .student-image-result-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, .7fr); gap: 14px; align-items: end; }
+    .student-image-comparison { min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .student-image-preview-group { min-width: 0; display: grid; gap: 8px; }
+    .student-image-preview-card { min-width: 0; padding: 10px; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--white); }
+    .student-image-preview-card strong { display: block; margin-bottom: 8px; font-size: 12px; }
+    .student-image-preview-frame { display: grid; height: 190px; place-items: center; overflow: hidden; border-radius: 8px; background: #e2e8f0; }
+    .student-image-preview-frame img { max-width: 100%; max-height: 100%; object-fit: contain; transform-origin: center; }
+    .student-image-download-panel { display: grid; gap: 10px; align-content: end; min-width: 0; }
+    .student-image-file-details { margin: 0; overflow-wrap: anywhere; color: var(--ink); font-size: 13px; font-weight: 650; line-height: 1.6; }
+    .student-image-download-panel .btn-secondary { width: 100%; text-align: center; }
+    .student-image-zoom { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; margin: 0; color: var(--muted); font-size: 12px; }
+    .student-image-zoom input { flex: 1; min-width: 80px; }
     .background-canvas-wrap { position: relative; width: fit-content; max-width: 100%; margin: 0 auto; line-height: 0; }
     .background-canvas-wrap img { display: block; max-width: 100%; max-height: 520px; object-fit: contain; }
     .background-canvas-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
@@ -1006,11 +1020,23 @@
     .membership-dialog h2 { margin: 4px 0 8px; font: 700 26px var(--display); }
     .membership-status { min-height: 22px; color: var(--green-dark); font-size: 13px; }
     .membership-status.error { color: #b42318; }
+    .account-profile-heading { display: flex; align-items: center; gap: 12px; margin: 20px 0 8px; }
+    .account-profile-avatar { display: grid; width: 52px; height: 52px; flex: 0 0 52px; place-items: center; border-radius: 50%; background-color: #d1fae5; background-position: center; background-size: cover; color: #047857; font: 700 20px var(--display); }
+    .account-profile-avatar.has-image { color: transparent; }
+    .account-profile-heading h3, .account-profile-heading p { margin: 0; }
+    .account-profile-heading p { margin-top: 3px; color: var(--muted); font-size: 12px; }
+    .account-code-row { display: flex; gap: 8px; align-items: end; }
+    .account-code-row .field { flex: 1; min-width: 0; margin: 0; }
+    .settings-grid { display: grid; gap: 14px; margin: 20px 0; }
+    .settings-grid .field { margin: 0; }
+    .settings-history-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 12px; }
+    #settingsDialog { width: min(620px, calc(100vw - 28px)); }
     @media (max-width: 760px) {
       .mockup-studio-grid { grid-template-columns: 1fr; }
       .membership-plan-grid { grid-template-columns: 1fr; }
       .membership-plan { min-height: 190px; }
       .pdf-security-grid { grid-template-columns: 1fr; }
+      .student-image-result-grid { grid-template-columns: 1fr; }
     }
     @media (max-width: 520px) {
       .thumbnail-ab-grid { grid-template-columns: 1fr; }
@@ -1046,6 +1072,7 @@
         <button class="header-action" id="headerThemeButton" type="button" aria-label="Toggle dark mode">☾</button>
         <button class="header-action" id="languageToggle" type="button" aria-label="Switch to Hindi">अ / A</button>
         <button class="header-action region-toggle" id="regionToggle" type="button" aria-label="Switch region mode" aria-pressed="false">🌐 Global</button>
+        <button class="header-action" id="headerSettingsButton" type="button" onclick="openSettingsDialog()" aria-label="Open website settings">⚙ Settings</button>
         <button class="header-action install-app" id="installAppButton" type="button" aria-label="Install StudioBox"></button>
         <div class="header-auth-links">
           <a class="auth-link" id="headerLoginLink" href="login.html">Log in</a>
@@ -1226,7 +1253,7 @@
         <div id="toolCategories"></div>
         <aside class="ad-slot" data-ad-placement="content" aria-label="StudioBox app promotion"><div class="ad-fallback"><div class="ad-fallback-copy"><strong>StudioBox on Android</strong><span>Take your free everyday tools with you. Explore the StudioBox app on Google Play.</span></div><a class="ad-fallback-cta" href="https://play.google.com/store/search?q=StudioBox&amp;c=apps" target="_blank" rel="noopener">Get the app →</a></div></aside>
         <section class="showcase-banner">
-          <div><h2>Powerful tools, right on your device.</h2><p>Many tools work offline after their assets load. Supported tasks process in your browser, and your selected files stay on your device.</p><div class="showcase-points"><span>✓ Browser-side file processing</span><span>✓ Files stay on your device</span><span>✓ Offline-ready after loading</span></div></div>
+          <div><h2>Powerful tools, right on your device.</h2><p>Many tools work offline after they load. Your selected files stay on your device while you work.</p><div class="showcase-points"><span>✓ Private file handling</span><span>✓ Files stay on your device</span><span>✓ Works offline after loading</span></div></div>
           <a class="showcase-cta" href="https://play.google.com/store/search?q=StudioBox&amp;c=apps" target="_blank" rel="noopener">Get the Android App <span aria-hidden="true">↗</span></a>
         </section>
       </section>
@@ -2272,7 +2299,7 @@
       <section id="tool-pdf-unavailable" class="tool-section">
         <div class="page-header"><div class="pdf-conversion-heading"><h1 class="page-title">PDF capability unavailable</h1><button id="pdfUnavailableSwap" class="pdf-swap-button" type="button" hidden>⇄ Swap / Reverse</button></div><p class="page-sub">This conversion is not supported in the current browser build.</p></div>
         <div class="card">
-          <div class="pdf-studio-trust" role="note">🔒 100% Browser-Based — no document is uploaded or processed by this notice.</div>
+          <div class="pdf-studio-trust" role="note">🔒 Your PDF stays on this device while you work on it.</div>
           <h2 id="pdfUnavailableTitle">Not available in this browser</h2>
           <p class="tool-note" id="pdfUnavailableReason">StudioBox will not claim a conversion or repair operation unless it can perform it locally and reliably.</p>
           <button class="btn-secondary" type="button" onclick="configurePDFStudioMode('pdf-studio')">Open PDF Studio</button>
@@ -2285,7 +2312,7 @@
           <p class="page-sub">Convert documents locally in your browser. Files are not uploaded.</p>
         </div>
         <div class="card">
-          <div class="pdf-converter-trust" role="note">🔒 100% Browser-Based — your files stay on this device.</div>
+          <div class="pdf-converter-trust" role="note">🔒 Your files stay private on this device.</div>
           <div class="pdf-converter-workspace">
             <main class="pdf-converter-main">
               <label class="pdf-tool-dropzone" id="pdfConverterDropzone" for="pdfConverterFile">
@@ -2326,7 +2353,7 @@
       <section id="tool-pdf-studio" class="tool-section">
         <div class="page-header"><div class="pdf-conversion-heading"><h1 class="page-title">PDF Studio</h1><button id="pdfStudioSwapButton" class="pdf-swap-button" type="button" hidden>⇄ Swap / Reverse</button></div><p class="page-sub">Edit, organize, and convert PDF pages locally in your browser.</p></div>
         <div class="card" id="pdfStudioOperationsCard">
-          <div class="pdf-studio-trust" role="note">🔒 100% Browser-Based — your PDF stays on this device.</div>
+          <div class="pdf-studio-trust" role="note">🔒 Your PDF stays on this device while you work on it.</div>
           <ol class="pdf-workflow-steps" data-pdf-workflow="tool-pdf-studio"><li aria-current="step">1 · Add a PDF</li><li>2 · Edit visually</li><li>3 · Download</li></ol>
           <div class="pdf-studio-dropzone"><strong>Drop a PDF here to get started</strong><span>Choose a PDF from your device. Files are processed locally in your browser.</span><input id="pdfStudioFile" class="input" type="file" accept="application/pdf,.pdf" aria-label="Choose a PDF" onchange="loadPDFStudioPreview(this.files[0])"></div>
           <div class="option-row"><button class="btn-secondary" type="button" onclick="clearPDFInputs('pdfStudioFile', 'pdfStudioStatus')">Clear selected PDF</button></div>
@@ -2524,7 +2551,7 @@
         <div class="page-header"><h1 class="page-title">Image Format Converter</h1><p class="page-sub">Convert an image to PNG, JPEG, or WebP right in your browser.</p></div>
         <div class="card">
           <div class="field"><label for="imageFormatFile">Choose an image</label><input id="imageFormatFile" class="input" type="file" accept="image/*" onchange="prepareImageFormatConversion()"></div>
-          <div class="field"><label for="imageFormatSelect">Convert to</label><select id="imageFormatSelect" class="input" onchange="prepareImageFormatConversion()"><option value="image/png">PNG</option><option value="image/jpeg">JPEG</option><option value="image/webp">WebP</option></select></div>
+          <div class="field"><label for="imageFormatSelect">Convert to</label><select id="imageFormatSelect" class="input" onchange="prepareImageFormatConversion(event)"><option value="image/png">PNG</option><option value="image/jpeg">JPEG</option><option value="image/webp">WebP</option></select></div>
           <button id="imageFormatConvertButton" class="btn-primary" type="button" onclick="return convertImageFormat()">Convert Image</button>
           <div class="tool-status" id="imageFormatStatus" aria-live="polite">Choose an image and output format to get started.</div>
           <div class="tool-output" id="imageFormatOutput" hidden></div>
@@ -2560,13 +2587,16 @@
           <div class="form-row">
             <div class="field"><label for="studentImageMinKB">Minimum target size (KB, optional)</label><input id="studentImageMinKB" class="input" type="number" min="1" max="4096" placeholder="No minimum" onchange="clearStudentImageResult()"></div>
             <div class="field"><label for="studentImageMaxKB">Maximum file size (KB)</label><input id="studentImageMaxKB" class="input" type="number" min="1" max="4096" value="40" onchange="clearStudentImageResult()"></div>
-            <div class="field"><label for="studentImageDpi">DPI metadata</label><input id="studentImageDpi" class="input" type="number" min="72" max="600" value="300" onchange="clearStudentImageResult()"></div>
+            <div class="field"><label for="studentImageDpi">DPI metadata</label><select id="studentImageDpi" class="input" onchange="clearStudentImageResult()"><option value="100">100 DPI</option><option value="200">200 DPI</option><option value="300" selected>300 DPI</option></select></div>
           </div>
-          <div class="field"><label for="studentImageFit">Fit image to size</label><select id="studentImageFit" class="input" onchange="clearStudentImageResult()"><option value="contain">Fit whole image (white padding)</option><option value="cover">Fill frame (crop edges)</option></select></div>
+          <div class="form-row">
+            <div class="field"><label for="studentImageFit">Photo / signature crop</label><select id="studentImageFit" class="input" onchange="clearStudentImageResult()"><option value="contain">Signature / whole image</option><option value="cover">Center crop to fill frame</option><option value="face">Face-friendly upper-center crop</option></select></div>
+            <div class="field"><label for="studentImageBackground">Background fill</label><select id="studentImageBackground" class="input" onchange="clearStudentImageResult()"><option value="#ffffff">White</option><option value="#dbeafe">Blue</option></select></div>
+          </div>
           <button id="studentImageConvertButton" class="btn-primary" type="button" onclick="return resizeStudentImage()">Resize & Compress</button>
           <div class="tool-status" id="studentImageStatus" aria-live="polite">Choose a preset and image to get started.</div>
           <div class="tool-output" id="studentImageOutput" hidden></div>
-          <p class="tool-note">The result is a JPEG processed in your browser. Presets are starter examples, not official requirements; notices vary by post and cycle. Check the current notice. If the requested minimum and maximum cannot both be met at the selected dimensions, the tool reports an error instead of padding the file.</p>
+          <p class="tool-note">The result is a JPEG processed in your browser. The face-friendly crop centers toward the upper part of the frame; check and adjust it manually. Presets are starter examples, not official requirements. If the requested size range cannot be reached at the selected dimensions, the tool reports an error instead of padding the file.</p>
         </div>
       </section>
 
@@ -2843,27 +2873,45 @@
   <dialog id="accountDashboardDialog" class="membership-dialog account-drawer" aria-labelledby="accountDashboardTitle">
     <button class="dialog-close" type="button" onclick="closeMembershipDialog('accountDashboardDialog')">Close</button>
     <span class="eyebrow">Your StudioBox account</span><h2 id="accountDashboardTitle">Account dashboard</h2>
+    <div class="account-profile-heading"><span class="account-profile-avatar" id="accountDashboardAvatar" aria-hidden="true">S</span><div><h3 id="accountDashboardName">Guest</h3><p id="accountDashboardEmail">Not signed in</p></div></div>
     <p class="account-payment-success" id="accountPaymentSuccess" role="status" aria-live="polite" hidden></p>
-    <div class="stats-grid"><div class="stat-card"><div class="stat-num" id="dashboardCreditCount">Pro required</div><div class="stat-label">AI access</div></div><div class="stat-card"><div class="stat-num" id="dashboardPlanName">Free</div><div class="stat-label">Plan</div></div><div class="stat-card"><div class="stat-num" id="dashboardUserName">Guest</div><div class="stat-label">Profile</div></div></div>
+    <div class="stats-grid"><div class="stat-card"><div class="stat-num" id="dashboardCreditCount">Pro required</div><div class="stat-label">AI access</div></div><div class="stat-card"><div class="stat-num" id="dashboardPlanName">Free</div><div class="stat-label">Current plan</div></div><div class="stat-card"><div class="stat-num" id="accountFavoritesCount">0</div><div class="stat-label">Saved favorites</div></div></div>
     <div class="account-membership-panel" aria-label="Account and plan details">
-      <p><strong>Email:</strong> <span id="accountDashboardEmail">Not signed in</span></p>
       <p id="accountPlanExpiry">No active plan expiry.</p>
       <p id="accountPaymentReference">No verified payment on this account yet.</p>
+      <div class="account-code-row"><div class="field"><label for="accountDashboardActivationCode">Activation code</label><input id="accountDashboardActivationCode" class="input" type="text" readonly placeholder="No code saved"></div><button class="btn-secondary" type="button" onclick="copyAccountActivationCode()">Copy</button></div>
     </div>
-    <h3>Recent tool history</h3><p class="tool-note">Your recent tool list is saved in this browser.</p><ul class="membership-history" id="membershipToolHistory"></ul>
     <p class="membership-status" id="accountDashboardStatus" aria-live="polite"></p>
     <button class="btn-secondary" type="button" onclick="refreshStudioBoxMembership()">Refresh membership status</button>
-    <button class="btn-primary" type="button" onclick="openProModal()">View Pro plans</button>
+    <button class="btn-primary" type="button" onclick="openProModal()">Upgrade / Manage plan</button>
+    <button class="btn-secondary" id="accountSignOutButton" type="button" onclick="signOutFromDashboard()">Sign out</button>
+  </dialog>
+
+  <dialog id="settingsDialog" class="membership-dialog" aria-labelledby="settingsDialogTitle">
+    <button class="dialog-close" type="button" onclick="closeMembershipDialog('settingsDialog')">Close</button>
+    <span class="eyebrow">Personalize StudioBox</span><h2 id="settingsDialogTitle">Website settings</h2>
+    <div class="settings-grid">
+      <div class="field"><label for="settingsExportFormat">Default export format</label><select id="settingsExportFormat" class="input" onchange="updateStudioBoxSetting('exportFormat', this.value)"><option value="match">Use each tool’s format</option><option value="pdf">PDF</option><option value="jpeg">JPG</option><option value="png">PNG</option></select></div>
+      <div class="field"><label for="settingsExportQuality">Default export quality</label><select id="settingsExportQuality" class="input" onchange="updateStudioBoxSetting('quality', this.value)"><option value="standard">Standard</option><option value="hd">High HD</option></select></div>
+      <div class="field"><label for="settingsRegion">Default region &amp; presets</label><select id="settingsRegion" class="input" onchange="updateStudioBoxSetting('region', this.value)"><option value="india">India · exam &amp; GST</option><option value="global">Global · US/UK</option></select></div>
+      <label class="option-row"><input id="settingsAutoDownload" type="checkbox" checked onchange="updateStudioBoxSetting('autoDownload', this.checked)"> Download automatically after processing</label>
+      <div class="field"><label for="settingsTheme">Theme / appearance</label><select id="settingsTheme" class="input" onchange="updateStudioBoxSetting('theme', this.value)"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
+    </div>
+    <h3>Recent tool history</h3><p class="tool-note">Your recent tools are saved only in this browser.</p>
+    <ul class="membership-history" id="membershipToolHistory"></ul>
+    <div class="settings-history-actions"><button class="btn-secondary" type="button" onclick="clearStudioBoxHistory()">Clear history</button><button class="btn-secondary" type="button" onclick="clearStudioBoxCachedFiles()">Clear offline copies &amp; history</button></div>
+    <p class="membership-status" id="settingsStatus" aria-live="polite"></p>
   </dialog>
 
   <script src="tool-seo-content.js"></script>
   <script src="web-tools.js"></script>
   <script src="ai-experience.js?v=ai-experience-4"></script>
-  <script src="studio-membership.js?v=studio-membership-3"></script>
+  <script src="studio-membership.js?v=studio-membership-4"></script>
+  <script src="ads.js"></script>
   <script src="ai-exam-tools.js?v=ai-exam-tools-2"></script>
   <script src="creator-studio.js"></script>
-  <script src="global-tools.js?v=global-tools-4"></script>
-  <script src="pdf-converters.js?v=pdf-converters-8"></script>
+  <script src="global-tools.js?v=global-tools-5"></script>
+  <script src="pdf-converters.js?v=pdf-converters-9"></script>
   <script type="module" src="pdf-security.js?v=pdf-security-2"></script>
   <script type="module" src="pdf-form-editor.js?v=pdf-form-1"></script>
   <script>
@@ -5417,6 +5465,7 @@
       document.querySelectorAll('.home-nav-link').forEach(link => link.setAttribute('aria-current', toolId === 'dashboard' ? 'page' : 'false'));
       if (navButton) navButton.classList.add('active');
       rememberRecentTool(toolId, navButton);
+      document.dispatchEvent(new CustomEvent('StudioBoxToolChanged', { detail: { toolId } }));
       closeMobileMenu();
       preloadToolLibraries(toolId);
       const title = section.querySelector('.page-title')?.textContent.trim() || homeHeading;
@@ -5555,24 +5604,45 @@
       button.textContent = '☰ Menu';
     }
 
-    // Toggle the color theme.
-    function toggleTheme() {
+    let studioBoxThemeMedia = null;
+    let studioBoxThemeListener = null;
+
+    function renderStudioBoxTheme(mode, systemDark) {
       const root = document.documentElement;
       const btn = document.getElementById('themeBtn');
       const headerBtn = document.getElementById('headerThemeButton');
-      if (root.getAttribute('data-theme') === 'dark') {
-        root.removeAttribute('data-theme');
-        document.querySelector('meta[name="theme-color"]').content = '#059669';
-        if (btn) btn.innerText = '🌙 Dark Mode';
-        if (headerBtn) { headerBtn.innerText = '☾'; headerBtn.setAttribute('aria-label', 'Switch to dark mode'); }
-        try { localStorage.setItem('StudioBox-theme', 'light'); } catch (error) { console.warn('Could not save theme preference.', error); }
-      } else {
-        root.setAttribute('data-theme', 'dark');
-        document.querySelector('meta[name="theme-color"]').content = '#0f172a';
-        if (btn) btn.innerText = '☀️ Light Mode';
-        if (headerBtn) { headerBtn.innerText = '☀'; headerBtn.setAttribute('aria-label', 'Switch to light mode'); }
-        try { localStorage.setItem('StudioBox-theme', 'dark'); } catch (error) { console.warn('Could not save theme preference.', error); }
+      const dark = mode === 'dark' || (mode === 'system' && (typeof systemDark === 'boolean'
+        ? systemDark
+        : window.matchMedia('(prefers-color-scheme: dark)').matches));
+      root.toggleAttribute('data-theme', dark);
+      document.querySelector('meta[name="theme-color"]').content = dark ? '#0f172a' : '#059669';
+      if (btn) btn.innerText = dark ? '☀️ Light Mode' : '🌙 Dark Mode';
+      if (headerBtn) {
+        headerBtn.innerText = dark ? '☀' : '☾';
+        headerBtn.setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode');
       }
+    }
+
+    function applyStudioBoxTheme(mode) {
+      const selected = ['light', 'dark', 'system'].includes(mode) ? mode : 'system';
+      if (studioBoxThemeMedia && studioBoxThemeListener) {
+        studioBoxThemeMedia.removeEventListener('change', studioBoxThemeListener);
+      }
+      studioBoxThemeMedia = null;
+      studioBoxThemeListener = null;
+      renderStudioBoxTheme(selected);
+      if (selected === 'system') {
+        studioBoxThemeMedia = window.matchMedia('(prefers-color-scheme: dark)');
+        studioBoxThemeListener = event => renderStudioBoxTheme('system', event.matches);
+        studioBoxThemeMedia.addEventListener?.('change', studioBoxThemeListener);
+      }
+    }
+
+    function toggleTheme() {
+      const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+      const next = isDark ? 'light' : 'dark';
+      applyStudioBoxTheme(next);
+      try { localStorage.setItem('StudioBox-theme', next); } catch (error) { console.warn('Could not save theme preference.', error); }
     }
 
     let qrLogoUrl = null;
@@ -9301,12 +9371,20 @@
 
     let imageFormatBlobUrl = null;
 
-    function prepareImageFormatConversion() {
+    function prepareImageFormatConversion(event) {
       if (imageFormatBlobUrl) URL.revokeObjectURL(imageFormatBlobUrl);
       imageFormatBlobUrl = null;
       const output = document.getElementById('imageFormatOutput');
       output.replaceChildren();
       output.hidden = true;
+      const formatSelect = document.getElementById('imageFormatSelect');
+      if (event?.currentTarget === formatSelect) {
+        formatSelect.dataset.userSelected = 'true';
+      } else if (formatSelect.dataset.userSelected !== 'true') {
+        const preferred = window.StudioBoxSettings?.exportFormat?.();
+        const format = { jpeg: 'image/jpeg', png: 'image/png' }[preferred];
+        if (format) formatSelect.value = format;
+      }
       const file = document.getElementById('imageFormatFile').files[0];
       setToolStatus('imageFormatStatus', file ? `Ready to convert ${file.name}.` : 'Choose an image and output format to get started.');
     }
@@ -9389,10 +9467,13 @@
     }
 
     let studentImageResultUrl = null;
+    let studentImageSourceUrl = null;
 
     function clearStudentImageResult() {
       if (studentImageResultUrl) URL.revokeObjectURL(studentImageResultUrl);
+      if (studentImageSourceUrl) URL.revokeObjectURL(studentImageSourceUrl);
       studentImageResultUrl = null;
+      studentImageSourceUrl = null;
       const output = document.getElementById('studentImageOutput');
       output.replaceChildren();
       output.hidden = true;
@@ -9760,15 +9841,20 @@
         const context = canvas.getContext('2d');
         if (!context) throw new Error('Image processing is unavailable in this browser.');
 
-        context.fillStyle = '#ffffff';
+        context.fillStyle = document.getElementById('studentImageBackground').value;
         context.fillRect(0, 0, width, height);
         const fit = document.getElementById('studentImageFit').value;
         const scale = fit === 'cover'
+          || fit === 'face'
           ? Math.max(width / bitmap.width, height / bitmap.height)
           : Math.min(width / bitmap.width, height / bitmap.height);
         const drawnWidth = bitmap.width * scale;
         const drawnHeight = bitmap.height * scale;
-        context.drawImage(bitmap, (width - drawnWidth) / 2, (height - drawnHeight) / 2, drawnWidth, drawnHeight);
+        const drawX = (width - drawnWidth) / 2;
+        const drawY = fit === 'face'
+          ? Math.max(height - drawnHeight, Math.min(0, (height - drawnHeight) * 0.35))
+          : (height - drawnHeight) / 2;
+        context.drawImage(bitmap, drawX, drawY, drawnWidth, drawnHeight);
 
         const bestBlob = await encodeStudentImageWithinRange(canvas, minKB, maxKB, dpi);
 
@@ -9781,21 +9867,70 @@
             : preset === 'custom' ? 'student-image' : 'exam-photo';
         const filename = `${label}-${baseName}.jpg`;
         studentImageResultUrl = URL.createObjectURL(bestBlob);
+        studentImageSourceUrl = URL.createObjectURL(file);
         const output = document.getElementById('studentImageOutput');
-        const preview = document.createElement('img');
-        preview.className = 'thumbnail-preview';
-        preview.alt = 'Resized exam image preview';
-        preview.src = studentImageResultUrl;
+        const resultGrid = document.createElement('div');
+        resultGrid.className = 'student-image-result-grid';
+        const comparison = document.createElement('div');
+        comparison.className = 'student-image-comparison';
+        const beforeCard = document.createElement('div');
+        beforeCard.className = 'student-image-preview-card';
+        const beforeLabel = document.createElement('strong');
+        beforeLabel.textContent = 'Before';
+        const beforeFrame = document.createElement('div');
+        beforeFrame.className = 'student-image-preview-frame';
+        const beforeImage = document.createElement('img');
+        beforeImage.alt = 'Original image preview';
+        beforeImage.src = studentImageSourceUrl;
+        beforeFrame.appendChild(beforeImage);
+        beforeCard.append(beforeLabel, beforeFrame);
+        const afterCard = document.createElement('div');
+        afterCard.className = 'student-image-preview-card';
+        const afterLabel = document.createElement('strong');
+        afterLabel.textContent = 'After';
+        const afterFrame = document.createElement('div');
+        afterFrame.className = 'student-image-preview-frame';
+        const afterImage = document.createElement('img');
+        afterImage.alt = 'Resized image preview';
+        afterImage.src = studentImageResultUrl;
+        afterFrame.appendChild(afterImage);
+        afterCard.append(afterLabel, afterFrame);
+        comparison.append(beforeCard, afterCard);
+        const zoomLabel = document.createElement('label');
+        zoomLabel.className = 'student-image-zoom';
+        zoomLabel.textContent = 'Preview zoom';
+        const zoom = document.createElement('input');
+        zoom.type = 'range';
+        zoom.min = '100';
+        zoom.max = '200';
+        zoom.value = '100';
+        zoom.setAttribute('aria-label', 'Zoom before and after previews');
+        zoom.addEventListener('input', () => {
+          const scaleValue = Number(zoom.value) / 100;
+          beforeImage.style.transform = `scale(${scaleValue})`;
+          afterImage.style.transform = `scale(${scaleValue})`;
+        });
+        zoomLabel.appendChild(zoom);
+        const previewColumn = document.createElement('div');
+        previewColumn.className = 'student-image-preview-group';
+        previewColumn.append(comparison, zoomLabel);
+        const downloadPanel = document.createElement('div');
+        downloadPanel.className = 'student-image-download-panel';
         const details = document.createElement('p');
-        details.className = 'tool-note';
-        details.textContent = `${width} × ${height} px · ${dpi} DPI · ${(bestBlob.size / 1024).toFixed(1)} KB · ${minKB ? `${minKB}–` : 'up to '}${maxKB} KB target · JPEG`;
+        details.className = 'student-image-file-details';
+        const exactKB = (bestBlob.size / 1024).toFixed(2);
+        const exactMB = (bestBlob.size / (1024 * 1024)).toFixed(4);
+        details.textContent = `${width} × ${height} px · ${dpi} DPI · ${bestBlob.size} bytes · ${exactKB} KB · ${exactMB} MB · ${minKB ? `${minKB}–` : 'up to '}${maxKB} KB target · JPEG`;
         const download = document.createElement('a');
         download.href = studentImageResultUrl;
         download.download = filename;
         download.className = 'btn-secondary';
         download.textContent = `Download ${filename}`;
-        output.replaceChildren(preview, details, download);
+        downloadPanel.append(details, download);
+        resultGrid.append(previewColumn, downloadPanel);
+        output.replaceChildren(resultGrid);
         output.hidden = false;
+        if (window.StudioBoxSettings?.autoDownloadEnabled?.() !== false) download.click();
         setToolStatus('studentImageStatus', 'Image ready. Check the dimensions and file size against the current official notice before uploading.');
       } catch (error) {
         console.error(error);
@@ -12163,6 +12298,7 @@
 
     Object.assign(window, {
       switchTool, openCreativeStudio, toggleTheme, updateQRFields, previewQRLogo, makeQR, downloadQR,
+      StudioBoxRenderRecentTools: renderRecentTools,
       makeUPI, countWords, genPass, copyPass, loadYouTubeThumbnail, generateBio,
       updateCustomThumbnailPreset, loadCustomThumbnailImages, drawCustomThumbnailPreview, createCustomThumbnail, createPromoVideo,
       setVideoEditorTab, loadVideoEditorFile, loadVideoEditorMusic, updateVideoEditorTrim, updateVideoEditorTrimFromRange, setVideoEditorTrimPoint,
@@ -12175,10 +12311,16 @@
       compressPDF, convertPDFToJpg, extractPDFTextWithOCR,
       prepareImageFormatConversion, convertImageFormat,
       applyStudentImagePreset, clearStudentImageResult, resizeStudentImage,
+      updateStudioBoxSetting: window.updateSetting,
+      clearStudioBoxHistory: window.clearRecentHistory,
+      clearStudioBoxCachedFiles: window.clearCachedFilesAndHistory,
+      signOutFromDashboard: window.signOutFromDashboard,
+      copyAccountActivationCode: window.copyAccountActivationCode,
       extractYTInfo, convertCase, convertBase64, calculateAge, mergePDFs, addPDFMergeFiles, removePDFMergeFile,
       convertImagesToPDF, convertTextToPDF, runPDFStudio, updatePDFStudioFields, updateImagePDFSizeFields, applyImagePDFPreset,
       deleteGeneratedFile, clearPDFInputs, copyTextOutput, copyQRImage, copyImageOutput,
       copyThumbnailLink, copyCounterResult, copyColorValues, copyInvoicePreview, showBookmarkToast,
+      StudioBoxApplyTheme: applyStudioBoxTheme,
       loadVideoMp3File, convertVideoToMp3, cancelVideoMp3Conversion,
       startVoiceRecording, toggleVoiceRecordingPause, stopVoiceRecording
       , joinStudentPhotoSignature, addStudentPhotoCaption, applyStudentImagePreset
@@ -12211,13 +12353,7 @@
       document.getElementById('footerYear').textContent = String(new Date().getFullYear());
       let savedTheme = '';
       try { savedTheme = localStorage.getItem('StudioBox-theme') || ''; } catch (error) { console.warn('Could not read the saved theme preference.', error); }
-      if (savedTheme === 'dark') {
-        document.documentElement.setAttribute('data-theme', 'dark');
-        document.querySelector('meta[name="theme-color"]').content = '#0f172a';
-        document.getElementById('headerThemeButton').textContent = '☀';
-        document.getElementById('headerThemeButton').setAttribute('aria-label', 'Switch to light mode');
-        document.getElementById('themeBtn').textContent = '☀️ Light Mode';
-      }
+      applyStudioBoxTheme(savedTheme || 'system');
       const backgroundSelectionCanvas = document.getElementById('backgroundSelectionCanvas');
       backgroundSelectionCanvas.addEventListener('pointerdown', startBackgroundSelection);
       backgroundSelectionCanvas.addEventListener('pointermove', paintBackgroundSelection);
