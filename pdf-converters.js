@@ -558,20 +558,32 @@
       const fontName = String(item.fontName || '');
       const style = styles[fontName] || {};
       const fontFamily = String(style.fontFamily || '');
+      const fontSize = Math.max(1, Math.hypot(Number(transform[0] || 0), Number(transform[1] || 0))
+        || Math.hypot(Number(transform[2] || 0), Number(transform[3] || 0))
+        || Math.abs(Number(item.height || 10)));
       return {
         text: item.str.trim(),
         x: Number(transform[4] || 0),
         y: Number(transform[5] || 0),
-        width: Math.max(0, Number(item.width || 0)),
-        height: Math.max(1, Math.abs(Number(transform[3] || item.height || 10))),
-        fontSize: Math.max(1, Math.abs(Number(transform[3] || item.height || 10))),
+        width: Math.max(0, Number(item.width || 0), item.str.trim().length * fontSize * .45),
+        height: fontSize,
+        fontSize,
         bold: /bold|black|demi|semibold/i.test(`${fontName} ${fontFamily}`),
         italic: /italic|oblique/i.test(`${fontName} ${fontFamily}`)
       };
     }).sort((left, right) => right.y - left.y || left.x - right.x);
     const lines = [];
     sorted.forEach(item => {
-      let line = lines.find(candidate => Math.abs(candidate.y - item.y) <= Math.max(2.5, item.height * .45));
+      let line = null;
+      let closestDistance = Infinity;
+      lines.forEach(candidate => {
+        const distance = Math.abs(candidate.y - item.y);
+        const baselineTolerance = Math.max(2.5, Math.max(candidate.height, item.height) * .35);
+        if (distance <= baselineTolerance && distance < closestDistance) {
+          line = candidate;
+          closestDistance = distance;
+        }
+      });
       if (!line) {
         line = { y: item.y, height: item.height, items: [] };
         lines.push(line);
@@ -585,19 +597,23 @@
       const ordered = line.items.sort((left, right) => left.x - right.x);
       const cells = [];
       const cellRuns = [];
+      const cellXs = [];
       let current = '';
       let currentRuns = [];
+      let currentX = ordered[0]?.x || 0;
       let previous = null;
       const runs = [];
       ordered.forEach(item => {
         const gap = previous ? item.x - (previous.x + previous.width) : 0;
-        const split = previous && gap > Math.max(18, line.height * 1.8);
+        const split = previous && gap > Math.max(12, line.height * 1.25);
         const needsSpace = previous && gap > Math.max(1.5, line.height * .12);
         if (split) {
           cells.push(current.trim());
           cellRuns.push(currentRuns);
+          cellXs.push(currentX);
           current = item.text;
           currentRuns = [];
+          currentX = item.x;
         } else {
           current += `${needsSpace ? ' ' : ''}${item.text}`;
         }
@@ -614,6 +630,7 @@
       if (current.trim()) {
         cells.push(current.trim());
         cellRuns.push(currentRuns);
+        cellXs.push(currentX);
       }
       return {
         x: ordered[0]?.x || 0,
@@ -623,7 +640,8 @@
         fontSize: median(ordered.map(item => item.fontSize)),
         runs,
         cells: cells.length ? cells : [line.items.map(item => item.text).join(' ')],
-        cellRuns: cellRuns.length ? cellRuns : [runs]
+        cellRuns: cellRuns.length ? cellRuns : [runs],
+        cellXs: cellXs.length ? cellXs : [ordered[0]?.x || 0]
       };
     });
   }
@@ -861,20 +879,51 @@
       let tableRows = [];
       const flushTable = () => {
         if (!tableRows.length) return;
+        const columnCount = Math.max(...tableRows.map(row => row.cells.length));
+        const contentWidth = Math.max(1, Math.round((page.viewport.width - 72) * 20));
+        let columnWidths = Array(columnCount).fill(Math.floor(contentWidth / columnCount));
+        if (columnCount === 2) {
+          const rightStarts = tableRows
+            .map(row => row.cellXs[1])
+            .filter(value => Number.isFinite(value));
+          if (rightStarts.length) {
+            const rightColumnStart = median(rightStarts);
+            const leftColumnStart = median(tableRows.map(row => row.cellXs[0]).filter(Number.isFinite));
+            const firstColumnWidth = Math.round((rightColumnStart - leftColumnStart) * 20);
+            const minWidth = Math.round(contentWidth * .28);
+            const maxWidth = Math.round(contentWidth * .72);
+            columnWidths = [
+              Math.max(minWidth, Math.min(maxWidth, firstColumnWidth)),
+              0
+            ];
+            columnWidths[1] = contentWidth - columnWidths[0];
+          }
+        }
         children.push(new docx.Table({
-          rows: tableRows.map(cells => new docx.TableRow({
-            children: cells.map(runs => new docx.TableCell({
-              children: [new docx.Paragraph({
-                children: runs.map(run => new docx.TextRun({
-                  text: run.text,
-                  size: Math.max(16, Math.min(48, Math.round(run.fontSize * 2))),
-                  bold: run.bold,
-                  italics: run.italic
-                }))
-              })]
-            }))
+          rows: tableRows.map(row => new docx.TableRow({
+            children: Array.from({ length: columnCount }, (_, columnIndex) => {
+              const runs = row.cells[columnIndex] || [];
+              const normalizedRuns = runs.length ? runs : [{
+                text: '',
+                fontSize: typicalSize,
+                bold: false,
+                italic: false
+              }];
+              return new docx.TableCell({
+                width: { size: columnWidths[columnIndex], type: docx.WidthType.DXA },
+                children: [new docx.Paragraph({
+                  children: normalizedRuns.map(run => new docx.TextRun({
+                    text: run.text,
+                    size: Math.max(16, Math.min(48, Math.round(run.fontSize * 2))),
+                    bold: run.bold,
+                    italics: run.italic
+                  }))
+                })]
+              });
+            })
           })),
           width: { size: 100, type: docx.WidthType.PERCENTAGE },
+          columnWidths,
           borders: {
             top: { style: 'single', size: 1, color: 'CBD5E1' },
             bottom: { style: 'single', size: 1, color: 'CBD5E1' },
@@ -888,7 +937,7 @@
       };
       for (const line of page.lines) {
         if (line.cells.length > 1) {
-          tableRows.push(line.cellRuns);
+          tableRows.push({ cells: line.cellRuns, cellXs: line.cellXs });
           previousY = line.y;
           continue;
         }
@@ -905,7 +954,7 @@
             italics: run.italic
           })),
           ...(isHeading ? { heading: docx.HeadingLevel.HEADING_2 } : {}),
-          indent: { left: Math.max(0, Math.round(line.x * 20)) },
+          indent: { left: Math.max(0, Math.round((line.x - 36) * 20)) },
           spacing: { after: spacingAfter }
         }));
         previousY = line.y;
@@ -922,7 +971,7 @@
               width: Math.round(firstPage.width * 20),
               height: Math.round(firstPage.height * 20)
             },
-            margin: { top: 0, right: 0, bottom: 0, left: 0 }
+            margin: { top: 720, right: 720, bottom: 720, left: 720 }
           }
         },
         children

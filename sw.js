@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'StudioBox-pwa-';
-const CACHE_NAME = `${CACHE_PREFIX}v37`;
+const CACHE_NAME = `${CACHE_PREFIX}v38`;
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -12,7 +12,7 @@ const PRECACHE_URLS = [
   './tool-pages.css',
   './tool-seo-content.js',
   './ai-experience.js?v=ai-experience-4',
-  './pdf-converters.js?v=pdf-converters-9',
+  './pdf-converters.js?v=pdf-converters-10',
   './global-tools.js?v=global-tools-5',
   './guides.html',
   './tools/index.html',
@@ -39,7 +39,7 @@ const PRECACHE_URLS = [
   './site-config.js',
   './firebase-auth.js',
   './auth.js',
-  './ads.js?v=ads-safe-1',
+  './ads.js?v=ads-safe-2',
   './seo.js'
 ];
 
