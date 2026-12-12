@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'StudioBox-pwa-';
-const CACHE_NAME = `${CACHE_PREFIX}v39`;
+const CACHE_NAME = `${CACHE_PREFIX}v49`;
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -12,7 +12,7 @@ const PRECACHE_URLS = [
   './tool-pages.css',
   './tool-seo-content.js',
   './ai-experience.js?v=ai-experience-4',
-  './pdf-converters.js?v=pdf-converters-10',
+  './pdf-converters.js?v=pdf-converters-16',
   './global-tools.js?v=global-tools-5',
   './guides.html',
   './tools/index.html',
@@ -30,16 +30,16 @@ const PRECACHE_URLS = [
   './web-tools.js',
   './ai-exam-tools.js?v=ai-exam-tools-2',
   './pdf-security.js?v=pdf-security-2',
-  './pdf-form-editor.js?v=pdf-form-1',
+  './pdf-form-editor.js?v=pdf-form-3',
   './creator-studio.js',
-  './studio-membership.js?v=studio-membership-5',
+  './studio-membership.js?v=studio-membership-8',
   './widgets/age-calculator.html',
   './widgets/qr-code-generator.html',
   './auth-pages.css',
   './site-config.js',
   './firebase-auth.js',
   './auth.js',
-  './ads.js?v=ads-safe-2',
+  './ads.js?v=ads-safe-6',
   './seo.js'
 ];
 

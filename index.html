@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta name="google-site-verification" content="vv0jqgUgb1S9vgTziE6W9ZJqNVduEJiB6M0VpbfYWCw">
   <meta charset="UTF-8">
+  <meta name="google-site-verification" content="vv0jqgUgb1S9vgTziE6W9ZJqNVduEJiB6M0VpbfYWCw">
+
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#16a34a">
   <meta name="mobile-web-app-capable" content="yes">
@@ -35,7 +36,7 @@
   </script>
   <script src="site-config.js" defer></script>
   <script type="module" src="firebase-auth.js"></script>
-  <script src="ads.js?v=ads-safe-2" defer></script>
+  <script src="ads.js?v=ads-safe-6" defer></script>
   <style>
     :root {
       color-scheme: light;
@@ -71,7 +72,7 @@
     button { color: inherit; cursor: pointer; }
 
     .app { min-height: 100vh; display: grid; grid-template-columns: 252px minmax(0, 1fr); }
-    
+
     /* Sidebar styles */
     .sidebar { background: var(--white); border-right: 1px solid var(--line); padding: 24px 16px 18px; display: flex; flex-direction: column; min-height: 100vh; }
     .brand { display: flex; align-items: center; gap: 11px; padding: 0 8px 26px; }
@@ -347,22 +348,22 @@
     .app { display: block; min-height: 100vh; }
     .sidebar, .mobile-topbar { display: none !important; }
     .site-header {
-      position: sticky; z-index: 9999; top: 0; display: flex; align-items: center;
-      justify-content: space-between; gap: clamp(10px, 1.4vw, 20px); min-height: 76px; padding: 0 clamp(18px, 3vw, 42px);
+      position: sticky; z-index: 9999; top: 0; display: flex; flex-wrap: wrap; align-items: center;
+      justify-content: space-between; gap: 8px clamp(10px, 1.4vw, 20px); min-height: 76px; padding: 8px clamp(18px, 3vw, 42px);
       border-bottom: 1px solid color-mix(in srgb, var(--line) 78%, transparent);
       background: color-mix(in srgb, var(--white) 92%, transparent); backdrop-filter: blur(16px);
     }
     .site-brand { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; flex: 0 0 auto; }
     .site-brand-mark { display: grid; width: 38px; height: 38px; place-items: center; border-radius: 12px; color: #fff; background: #059669; font: 700 18px var(--display); }
     .site-brand-name { font: 700 19px var(--display); letter-spacing: -.05em; }
-    .mega-nav { display: flex; flex: 1 1 auto; min-width: 0; min-height: 76px; align-self: stretch; align-items: center; justify-content: center; gap: clamp(3px, .55vw, 9px); flex-wrap: nowrap; white-space: nowrap; }
-    .home-nav-link, .guide-nav-link { display: inline-flex; align-items: center; padding: 11px 7px; color: var(--muted); font: 600 12px var(--display); text-decoration: none; white-space: nowrap; }
+    .mega-nav { display: flex; flex: 1 1 680px; min-width: 0; min-height: 60px; align-self: stretch; align-items: center; justify-content: center; gap: 2px clamp(3px, .55vw, 9px); flex-wrap: wrap; white-space: normal; }
+    .home-nav-link, .guide-nav-link { display: inline-flex; align-items: center; min-height: 40px; padding: 8px 7px; color: var(--muted); font: 600 12px var(--display); text-decoration: none; white-space: nowrap; }
     .home-nav-link:hover, .home-nav-link[aria-current="page"], .guide-nav-link:hover { color: var(--ink); }
     .mega-nav { scrollbar-width: none; }
     .mega-nav::-webkit-scrollbar { display: none; }
-    .mega-menu { position: relative; display: flex; height: 100%; align-self: stretch; align-items: stretch; }
+    .mega-menu { position: relative; display: flex; height: auto; align-self: center; align-items: stretch; }
     .mega-menu::before { position: absolute; top: 100%; left: -12px; right: -12px; height: 17px; content: ""; }
-    .mega-menu summary { display: flex; height: 100%; align-items: center; list-style: none; cursor: pointer; padding: 11px 7px; color: var(--muted); font: 600 12px var(--display); white-space: nowrap; }
+    .mega-menu summary { display: flex; min-height: 40px; align-items: center; list-style: none; cursor: pointer; padding: 8px 7px; color: var(--muted); font: 600 12px var(--display); white-space: nowrap; }
     .mega-menu summary::-webkit-details-marker { display: none; }
     .mega-menu summary::after { content: "⌄"; margin-left: 6px; color: var(--muted); }
     .mega-menu[open] summary, .mega-menu summary:hover { color: var(--ink); }
@@ -372,7 +373,7 @@
     .tool-view-action:focus-visible { outline: 3px solid #6b9420; outline-offset: 2px; }
     .mega-panel {
       position: fixed; z-index: 10000; top: var(--mega-panel-top, 76px); left: 50vw; display: grid;
-      grid-template-columns: repeat(2, minmax(190px, 1fr)); gap: 24px; width: min(900px, calc(100vw - 32px));
+      grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; width: min(900px, calc(100vw - 32px));
       padding: 22px; border: 1px solid var(--line); border-radius: 18px; background: var(--white);
       box-shadow: 0 24px 70px #0f172a1c; transform: translateX(-50%);
     }
@@ -421,7 +422,8 @@
       .ai-mega-panel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     @media (max-width: 768px) {
-      .pdf-mega-panel, .ai-mega-panel { grid-template-columns: 1fr; max-height: min(72vh, 640px); overflow-y: auto; overscroll-behavior: contain; }
+      .mega-panel { grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: min(72vh, 640px); overflow-y: auto; overscroll-behavior: contain; padding: 14px; }
+      .pdf-mega-panel, .ai-mega-panel { grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: min(72vh, 640px); overflow-y: auto; overscroll-behavior: contain; }
       .pdf-mega-panel .pdf-mega-group, .ai-mega-panel .ai-mega-group { min-width: 0; padding: 9px 0; border-bottom: 1px solid var(--line); }
       .pdf-mega-panel .pdf-mega-group > summary, .ai-mega-panel .ai-mega-group > summary { display: flex; justify-content: space-between; gap: 12px; padding: 6px 3px; }
       .pdf-mega-panel .pdf-mega-group > summary::after, .ai-mega-panel .ai-mega-group > summary::after { content: "+"; color: var(--muted); font-size: 16px; }
@@ -625,6 +627,32 @@
     .pdf-converter-settings h2 { margin: 0 0 9px; font: 700 15px var(--display); }
     .pdf-converter-preview { min-height: 70px; max-height: 430px; overflow: auto; margin: 12px 0; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--white); }
     .pdf-converter-preview:empty { display: none; }
+    .pdf-converter-preview.is-word-preview { display: grid; min-height: 0; max-height: none; place-items: center; overflow: visible; padding: 24px 12px; }
+    .pdf-word-file-card { position: relative; width: min(100%, 320px); padding: 18px 16px 14px; border: 1px solid #e5e7eb; border-radius: 18px; background: #fff; box-shadow: 0 14px 35px #0f172a20; color: #17231b; }
+    .pdf-word-file-card-top { position: relative; display: flex; min-height: 35px; align-items: flex-start; justify-content: space-between; margin-bottom: 10px; }
+    .pdf-word-file-badge { position: absolute; top: -31px; left: 50%; max-width: calc(100% - 78px); overflow: hidden; padding: 6px 12px; border-radius: 999px; background: #17231b; color: #fff; font: 600 11px var(--display); text-overflow: ellipsis; white-space: nowrap; transform: translateX(-50%); }
+    .pdf-word-file-actions { display: flex; gap: 7px; margin-left: auto; }
+    .pdf-word-icon-button { display: grid; width: 34px; height: 34px; place-items: center; border: 1px solid #e2e8f0; border-radius: 10px; background: #fff; color: #17231b; font-size: 22px; line-height: 1; cursor: pointer; }
+    .pdf-word-icon-button:hover { border-color: #059669; color: #047857; }
+    .pdf-word-file-canvas { display: grid; min-height: 250px; place-items: center; overflow: hidden; border: 1px solid #e5e7eb; border-radius: 10px; background: #f8fafc; }
+    .pdf-word-file-canvas canvas, .pdf-word-preview-thumbnail { display: block; max-width: 100%; height: auto; background: #fff; box-shadow: 0 3px 12px #0f172a18; }
+    .pdf-word-file-card-footer { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+    .pdf-word-file-card-footer > strong { min-width: 0; flex: 1; overflow: hidden; color: #334155; font: 600 12px var(--display); text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+    .pdf-word-add-file { display: flex; flex: 0 0 auto; align-items: center; gap: 5px; padding: 4px 8px 4px 4px; border: 1px solid #e2e8f0; border-radius: 999px; background: #fff; color: #334155; font-size: 10px; cursor: pointer; }
+    .pdf-word-add-icon { display: grid; width: 26px; height: 26px; place-items: center; border-radius: 50%; background: #dc2626; color: #fff; font-size: 21px; line-height: 1; }
+    .pdf-word-file-count { white-space: nowrap; }
+    .pdf-word-success { display: grid; gap: 12px; padding: 14px; border: 1px solid #86c99b; border-radius: 12px; background: #eaf8ed; color: #155d2c; }
+    .pdf-word-success > strong { font: 700 14px var(--display); }
+    .pdf-word-success-actions { display: flex; flex-wrap: wrap; gap: 9px; }
+    .pdf-word-success-actions > a { display: inline-flex; align-items: center; text-decoration: none; }
+    .pdf-word-preview-dialog { width: min(94vw, 1040px); max-width: 1040px; height: min(94vh, 1000px); max-height: 94vh; padding: 0; overflow: hidden; border: 0; border-radius: 16px; background: var(--paper); color: var(--ink); box-shadow: 0 24px 80px #0005; }
+    .pdf-word-preview-dialog::backdrop { background: #0b1510c9; }
+    .pdf-word-preview-dialog-header { position: sticky; z-index: 1; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--white); }
+    .pdf-word-preview-dialog-scroll { display: grid; height: calc(100% - 60px); justify-items: center; gap: 18px; overflow: auto; padding: 20px; }
+    .pdf-word-preview-page { display: grid; width: fit-content; max-width: 100%; justify-items: center; gap: 6px; margin: 0; padding: 10px; border: 1px solid var(--line); border-radius: 11px; background: var(--white); }
+    .pdf-word-preview-page canvas { display: block; max-width: 100%; height: auto; background: #fff; box-shadow: 0 3px 14px #0f172a20; }
+    .pdf-word-preview-page figcaption { color: var(--muted); font: 11px var(--mono); }
+    .pdf-word-preview-page.is-preview-error { min-height: 100px; }
     .pdf-converter-preview table { width: 100%; border-collapse: collapse; font-size: 11px; }
     .pdf-converter-preview th, .pdf-converter-preview td { max-width: 260px; overflow: hidden; padding: 6px 8px; border: 1px solid var(--line); text-align: left; text-overflow: ellipsis; white-space: nowrap; }
     .pdf-converter-preview th { background: var(--paper); }
@@ -639,7 +667,7 @@
     .pdf-converter-trust { margin: 0 0 14px; padding: 9px 11px; border: 1px solid #a7f3d0; border-radius: 9px; background: #ecfdf5; color: #047857; font-size: 11px; font-weight: 600; }
     [data-theme="dark"] .pdf-converter-trust { border-color: #24634d; background: #122a22; color: #a7f3d0; }
     @media (max-width: 760px) { .pdf-tool-workspace-layout { grid-template-columns: 1fr; } }
-    @media (max-width: 760px) { .pdf-converter-workspace { grid-template-columns: 1fr; } }
+    @media (max-width: 760px) { .pdf-converter-workspace { grid-template-columns: 1fr; } .pdf-word-file-canvas { min-height: 180px; } .pdf-word-preview-dialog-scroll { padding: 12px; } }
     @media (max-width: 760px) { .pdf-studio-workspace { grid-template-columns: 1fr; } .pdf-studio-settings { order: -1; } }
     @media (max-width: 520px) { .pdf-compression-tiers { grid-template-columns: 1fr; } .pdf-studio-pages { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     .ai-tool-card h3 { margin: 0 0 6px; font: 700 13px/1.35 var(--display); }
@@ -804,18 +832,18 @@
     .install-app::before { content: "Install StudioBox"; }
     .install-app[hidden] { display: none; }
     @media (max-width: 1540px) {
-      .site-header { flex-wrap: wrap; gap: 4px 12px; padding-top: 7px; padding-bottom: 7px; }
+      .site-header { gap: 4px 12px; padding-top: 7px; padding-bottom: 7px; }
       .site-brand { min-width: max-content; }
-      .mega-nav { order: 3; flex: 1 0 100%; width: 100%; justify-content: flex-start; gap: 8px; overflow-x: auto; }
-      .mega-nav { min-height: 42px; }
-      .header-actions { gap: 5px; margin-left: auto; }
+      .mega-nav { order: 3; flex: 1 0 100%; width: 100%; min-height: 0; justify-content: flex-start; align-content: center; gap: 2px 8px; overflow: visible; }
+      .mega-menu { align-self: center; }
+      .header-actions { flex-wrap: wrap; gap: 5px; margin-left: auto; }
     }
     @media (max-width: 1120px) {
-      .site-header { flex-wrap: wrap; gap: 6px 10px; padding: 8px 20px; }
+      .site-header { gap: 6px 10px; padding: 8px 20px; }
       .site-brand { min-width: max-content; }
-      .mega-nav { order: 3; flex: 1 0 100%; width: 100%; justify-content: flex-start; gap: 8px; overflow-x: auto; }
+      .mega-nav { order: 3; flex: 1 0 100%; width: 100%; justify-content: flex-start; gap: 2px 8px; overflow: visible; }
       .mega-menu summary, .home-nav-link, .guide-nav-link { padding: 11px 5px; font-size: 11px; }
-      .header-actions { gap: 5px; margin-left: auto; }
+      .header-actions { flex-wrap: wrap; gap: 5px; margin-left: auto; }
       .header-action, .auth-link { padding: 0 9px; font-size: 11px; }
       .install-app { font-size: 0; }
       .install-app::before { content: "↓ Install"; font-size: 11px; }
@@ -825,10 +853,9 @@
       .ai-studio-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     }
     @media (max-width: 820px) {
-      .site-header { flex-wrap: wrap; padding: 12px 18px; }
-      .mega-nav { order: 3; width: 100%; justify-content: flex-start; overflow-x: auto; }
-      .mega-nav { min-height: 42px; }
-      .header-actions { margin-left: auto; }
+      .site-header { padding: 12px 18px; }
+      .mega-nav { order: 3; width: 100%; justify-content: flex-start; overflow: visible; }
+      .header-actions { flex-wrap: wrap; margin-left: auto; }
       .search-trigger { width: 39px; padding: 0; font-size: 0; }
       .search-trigger::before { content: "⌕"; font-size: 21px; line-height: 1; }
       .dashboard-grid, .favorites-row .dashboard-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -864,7 +891,7 @@
       .ad-fallback { align-items: flex-start; flex-direction: column; }
       .footer-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .footer-meta { align-items: flex-start; flex-direction: column; }
-      .mega-panel { grid-template-columns: 1fr; max-height: 65vh; overflow: auto; }
+      .mega-panel { grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(900px, calc(100vw - 32px)); max-height: 65vh; overflow: auto; }
       .quick-tools-row, .quick-tools-row.has-recent { grid-template-columns: 1fr; }
       .invoice-workspace { grid-template-columns: 1fr; }
       .invoice-line { grid-template-columns: minmax(0, 1fr) minmax(72px, .5fr) minmax(95px, .8fr) minmax(82px, .65fr) auto; }
@@ -1015,6 +1042,36 @@
     .pdf-form-fields { display: grid; gap: 12px; margin: 16px 0; }
     .pdf-form-fields .field { margin: 0; }
     .pdf-form-fields input[type="checkbox"] { width: 18px; height: 18px; }
+    .pdf-form-toolbar { display: grid; gap: 8px; margin: 14px 0; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
+    .pdf-form-tool-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .pdf-form-tool-group > button, .pdf-form-image-button { min-height: 34px; padding: 6px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--white); color: var(--ink); font-size: 11px; cursor: pointer; }
+    .pdf-form-tool-group > button[aria-pressed="true"] { border-color: #059669; background: #ecfdf5; color: #047857; }
+    .pdf-form-style-controls label, .pdf-form-page-controls label { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 11px; }
+    .pdf-form-style-controls select, .pdf-form-style-controls input[type="number"], .pdf-form-page-controls select { max-width: 130px; min-height: 30px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 7px; background: var(--white); color: var(--ink); }
+    .pdf-form-style-controls input[type="color"] { width: 34px; height: 30px; padding: 2px; border: 1px solid var(--line); border-radius: 7px; background: var(--white); }
+    .pdf-form-style-controls input[type="checkbox"] { width: 15px; height: 15px; }
+    .pdf-form-page-controls { justify-content: flex-end; }
+    #pdfFormZoomLabel { min-width: 42px; color: var(--muted); font: 11px var(--mono); text-align: center; }
+    .pdf-form-pages { display: grid; max-height: 72vh; gap: 16px; overflow: auto; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: #e8eee9; scroll-behavior: smooth; }
+    [data-theme="dark"] .pdf-form-pages { background: #0c1510; }
+    .pdf-form-page-stage { position: relative; width: fit-content; margin: 0 auto; line-height: 0; background: #fff; box-shadow: 0 5px 20px #17231b24; }
+    .pdf-form-page-stage > canvas { display: block; background: #fff; }
+    .pdf-form-overlay { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+    .pdf-form-element { position: absolute; min-width: 24px; min-height: 22px; overflow: auto; border: 1px dashed #059669; background: #ffffffb8; color: #111827; font: 18px Arial,sans-serif; line-height: 1.25; pointer-events: auto; resize: both; touch-action: none; }
+    .pdf-form-element [contenteditable="true"] { display: block; width: 100%; min-height: 100%; padding: 2px 4px; outline: 0; white-space: pre-wrap; }
+    .pdf-form-element[data-kind="symbol"] { overflow: visible; border: 0; background: transparent; font-weight: 700; text-align: center; }
+    .pdf-form-element[data-kind="whiteout"] { border: 1px solid #94a3b8; background: #fff; }
+    .pdf-form-element[data-kind="shape"] { background: transparent; }
+    .pdf-form-element.is-selected { outline: 2px solid #059669; outline-offset: 1px; }
+    .pdf-form-widget { position: absolute; z-index: 3; min-width: 20px; min-height: 18px; padding: 0; border: 1px solid #0ea5e9; background: #dbeafe60; pointer-events: auto; }
+    .pdf-form-widget input:not([type="checkbox"]), .pdf-form-widget textarea, .pdf-form-widget select { width: 100%; height: 100%; min-height: 18px; padding: 1px 3px; border: 0; outline: 0; background: #fff9; color: #111827; font: 12px Arial,sans-serif; resize: none; }
+    .pdf-form-widget input[type="checkbox"] { width: 100%; height: 100%; margin: 0; accent-color: #059669; }
+    .pdf-form-drawing-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+    .pdf-form-signature-dialog { width: min(94vw, 560px); padding: 18px; border: 0; border-radius: 14px; background: var(--white); color: var(--ink); box-shadow: 0 20px 70px #0005; }
+    .pdf-form-signature-dialog::backdrop { background: #0b1510b3; }
+    .pdf-form-signature-canvas { display: block; width: 100%; height: 180px; margin: 12px 0; border: 1px dashed var(--line); border-radius: 9px; background: #fff; touch-action: none; }
+    .pdf-form-status-note { margin: 0 0 10px; color: var(--muted); font-size: 12px; }
+    @media (max-width: 760px) { .pdf-form-page-controls { justify-content: flex-start; } .pdf-form-pages { max-height: 60vh; } }
     #accountDashboardDialog .membership-history button { transition: border-color .15s, transform .15s, box-shadow .15s; }
     #accountDashboardDialog .membership-history button:hover { border-color: #82b791; box-shadow: 0 5px 16px #163c2414; transform: translateY(-1px); }
     .membership-dialog h2 { margin: 4px 0 8px; font: 700 26px var(--display); }
@@ -1070,7 +1127,7 @@
       <div class="header-actions">
         <button class="header-action search-trigger" id="searchTrigger" type="button" aria-label="Search tools">Search</button>
         <button class="header-action" id="headerThemeButton" type="button" aria-label="Toggle dark mode">☾</button>
-        <button class="header-action" id="languageToggle" type="button" aria-label="Switch to Hindi">अ / A</button>
+        <button class="header-action" id="languageToggle" type="button" aria-label="Switch to Hindi">&#x0905; / A</button>
         <button class="header-action region-toggle" id="regionToggle" type="button" aria-label="Switch region mode" aria-pressed="false">🌐 Global</button>
         <button class="header-action" id="headerSettingsButton" type="button" onclick="openSettingsDialog()" aria-label="Open website settings">⚙ Settings</button>
         <button class="header-action install-app" id="installAppButton" type="button" aria-label="Install StudioBox"></button>
@@ -2285,14 +2342,55 @@
       </section>
 
       <section id="tool-pdf-form-editor" class="tool-section">
-        <div class="page-header"><h1 class="page-title">Edit PDF &amp; Forms</h1><p class="page-sub">Fill and save existing interactive PDF form fields on your device.</p></div>
+        <div class="page-header"><h1 class="page-title">Edit PDF &amp; Forms</h1><p class="page-sub">Fill existing fields or add annotations to flat and scanned PDFs, then save a flattened copy.</p></div>
         <div class="card">
           <div class="pdf-studio-trust" role="note">🔒 Your document stays on this device. It is not uploaded.</div>
-          <div class="field"><label for="pdfFormFile">Choose a fillable PDF (up to 50 MB)</label><input id="pdfFormFile" class="input" type="file" accept="application/pdf,.pdf"></div>
+          <div class="field"><label for="pdfFormFile">Choose a PDF (up to 50 MB)</label><input id="pdfFormFile" class="input" type="file" accept="application/pdf,.pdf"></div>
           <div class="tool-status" id="pdfFormStatus" role="status" aria-live="polite"></div>
-          <div id="pdfFormFields" class="pdf-form-fields" hidden></div>
-          <button id="pdfFormSaveButton" class="btn-primary" type="button" onclick="savePDFForm()" disabled>Save filled PDF</button>
-          <p class="tool-note">This fills existing text, checkbox, radio, and dropdown fields. It does not create new fields or edit scanned/flat PDFs. The first use loads the PDF library from a CDN; your document remains local.</p>
+          <div id="pdfFormWorkspace" class="pdf-form-workspace" hidden>
+            <div class="pdf-form-toolbar" role="toolbar" aria-label="PDF annotation tools">
+              <div class="pdf-form-tool-group">
+                <button type="button" data-pdf-form-tool="select" aria-pressed="true">Select</button>
+                <button type="button" data-pdf-form-tool="text" aria-pressed="false">Add Text (T)</button>
+                <button type="button" data-pdf-form-tool="check" aria-pressed="false">✓ Check</button>
+                <button type="button" data-pdf-form-tool="cross" aria-pressed="false">✗ Cross</button>
+                <button type="button" data-pdf-form-tool="bullet" aria-pressed="false">• Bullet</button>
+                <button type="button" data-pdf-form-tool="whiteout" aria-pressed="false">Whiteout</button>
+                <button type="button" data-pdf-form-tool="pen" aria-pressed="false">Pen</button>
+                <button type="button" data-pdf-form-tool="highlight" aria-pressed="false">Highlight</button>
+                <button type="button" data-pdf-form-tool="rectangle" aria-pressed="false">Rectangle</button>
+                <button type="button" data-pdf-form-tool="circle" aria-pressed="false">Circle</button>
+                <button type="button" data-pdf-form-tool="line" aria-pressed="false">Line</button>
+                <button type="button" data-pdf-form-tool="arrow" aria-pressed="false">Arrow</button>
+              </div>
+              <div class="pdf-form-tool-group pdf-form-style-controls">
+                <label>Font <select id="pdfFormFontFamily" aria-label="Annotation font"><option value="Arial">Arial</option><option value="Georgia">Georgia</option><option value="Times New Roman">Times New Roman</option><option value="Courier New">Courier New</option></select></label>
+                <label>Size <input id="pdfFormFontSize" type="number" min="8" max="96" value="18" aria-label="Font size"></label>
+                <label><input id="pdfFormBold" type="checkbox"> Bold</label>
+                <label><input id="pdfFormItalic" type="checkbox"> Italic</label>
+                <label>Text <input id="pdfFormTextColor" type="color" value="#111827" aria-label="Text and stroke color"></label>
+                <label>Fill <input id="pdfFormFillColor" type="color" value="#ffffff" aria-label="Whiteout or shape fill color"></label>
+                <label>Stroke <input id="pdfFormStrokeWidth" type="number" min="1" max="20" value="3" aria-label="Stroke width"></label>
+              </div>
+              <div class="pdf-form-tool-group">
+                <label class="pdf-form-image-button">Insert Image / Signature<input id="pdfFormImageFile" type="file" accept="image/png,image/jpeg" hidden></label>
+                <button id="pdfFormDrawSignature" type="button">Draw Signature</button>
+                <button id="pdfFormUndo" type="button" disabled>Undo</button>
+                <button id="pdfFormRedo" type="button" disabled>Redo</button>
+                <button id="pdfFormDelete" type="button" disabled>Delete selected</button>
+              </div>
+              <div class="pdf-form-tool-group pdf-form-page-controls">
+                <label for="pdfFormPageSelect">Page</label><select id="pdfFormPageSelect" aria-label="Go to page"></select>
+                <button id="pdfFormZoomOut" type="button" aria-label="Zoom out">−</button>
+                <span id="pdfFormZoomLabel">100%</span>
+                <button id="pdfFormZoomIn" type="button" aria-label="Zoom in">+</button>
+              </div>
+            </div>
+            <div id="pdfFormFields" class="pdf-form-fields" hidden></div>
+            <div id="pdfFormPages" class="pdf-form-pages" aria-label="PDF pages workspace"></div>
+            <button id="pdfFormSaveButton" class="btn-primary" type="button" disabled>Save Filled PDF</button>
+          </div>
+          <p class="tool-note">Text, drawing, and image annotations are flattened into a new PDF on this device. Scanned pages remain images; added text is not OCR text.</p>
         </div>
       </section>
 
@@ -2341,6 +2439,14 @@
               <div class="field" id="pdfConverterOutputFormatField" hidden>
                 <label for="pdfConverterOutputFormat">Output format</label>
                 <select id="pdfConverterOutputFormat" class="input"><option value="xlsx">Excel workbook (.xlsx)</option><option value="csv">Comma-separated (.csv)</option></select>
+              </div>
+              <div class="field" id="pdfConverterWordModeField" hidden>
+                <label for="pdfConverterWordMode">Word layout mode</label>
+                <select id="pdfConverterWordMode" class="input">
+                  <option value="editable">Editable Layout (Text + Logos + Tables)</option>
+                  <option value="visual">Exact Visual Layout (100% identical · 300 DPI)</option>
+                </select>
+                <p class="tool-note" id="pdfConverterWordModeNote">Rebuilds selectable text and tables. Review complex layouts before sharing.</p>
               </div>
               <p id="pdfConverterSettingsNote" class="tool-note">All conversion happens on this device. Complex layouts may need a final review.</p>
               <button class="btn-primary" id="pdfConverterRunButton" type="button" disabled>Convert &amp; Download</button>
@@ -2849,7 +2955,7 @@
     <div class="field">
       <label for="proActivationInput">Already paid? Enter Activation Code</label>
       <div class="form-row">
-        <input id="proActivationInput" class="input" type="text" autocomplete="off" placeholder="SB-PRO-XXXXXXXXXX">
+        <input id="proActivationInput" class="input" type="text" autocomplete="off" placeholder="SB-PRO-XXXXXXXX">
         <button class="btn-secondary" type="button" onclick="restoreProFromCode()">Restore Pro</button>
       </div>
       <p class="membership-status" id="proActivationStatus" aria-live="polite"></p>
@@ -2903,16 +3009,17 @@
     <p class="membership-status" id="settingsStatus" aria-live="polite"></p>
   </dialog>
 
+  <script src="https://checkout.razorpay.com/v1/checkout.js" defer data-razorpay-checkout></script>
   <script src="tool-seo-content.js"></script>
   <script src="web-tools.js"></script>
   <script src="ai-experience.js?v=ai-experience-4"></script>
-  <script src="studio-membership.js?v=studio-membership-5"></script>
+  <script src="studio-membership.js?v=studio-membership-8"></script>
   <script src="ai-exam-tools.js?v=ai-exam-tools-2"></script>
   <script src="creator-studio.js"></script>
   <script src="global-tools.js?v=global-tools-5"></script>
-  <script src="pdf-converters.js?v=pdf-converters-10"></script>
+  <script src="pdf-converters.js?v=pdf-converters-16"></script>
   <script type="module" src="pdf-security.js?v=pdf-security-2"></script>
-  <script type="module" src="pdf-form-editor.js?v=pdf-form-1"></script>
+  <script type="module" src="pdf-form-editor.js?v=pdf-form-3"></script>
   <script>
     const externalLibraryPromises = new Map();
     let pdfMergeFiles = [];
@@ -3020,7 +3127,7 @@
       { id: 'pdf-extract-text', title: 'PDF to Text', description: 'Extract selectable text from pages and download a text file.', category: 'PDF & Docs', action: 'pdf-studio', icon: '¶', tone: 'blue' },
       { id: 'pdf-extract-images', title: 'Extract Images from PDF', description: 'Export page images from a PDF into a downloadable ZIP.', category: 'PDF & Docs', action: 'pdf-studio', icon: '▧', tone: 'blue' },
       { id: 'pdf-ai-summary', title: 'Summarize PDF', description: 'Get a concise summary of selectable PDF text with StudioBox AI.', category: 'PDF & Docs', action: 'ai-pdf-summary', icon: '✦', tone: 'violet', badge: 'AI' },
-      { id: 'pdf-ai-translate', title: 'AI Translate PDF', description: 'Translate selectable PDF text into English, Hindi, Hinglish, Spanish, French, and more.', category: 'PDF & Docs', action: 'ai-pdf-translate', icon: '文', tone: 'blue', badge: 'AI' },
+      { id: 'pdf-ai-translate', title: 'AI Translate PDF', description: 'Translate selectable PDF text into English, Hindi, Hinglish, Spanish, French, and more.', category: 'PDF & Docs', action: 'ai-pdf-translate', icon: 'æ–‡', tone: 'blue', badge: 'AI' },
       { id: 'ai-pdf-summary', title: 'Summarize PDF', description: 'Get a concise summary of selectable PDF text with StudioBox AI.', category: 'AI Tools', action: 'ai-pdf-summary', icon: '✦', tone: 'violet' },
       { id: 'ai-background-remover', title: 'Remove Image Background', description: 'Cut out image subjects locally, with no upload.', category: 'AI Tools', action: 'remove-bg', icon: '◐', tone: 'green' },
       { id: 'ai-image-upscaler', title: 'Enhance & HD Image', description: 'Upscale an image locally for larger, sharper output.', category: 'AI Tools', action: 'ai-image-upscaler', icon: '▧', tone: 'violet' },
@@ -3130,11 +3237,11 @@
       'pdf-excel-to-pdf': { id: 'pdf-excel-to-pdf', title: 'Excel to PDF (.xlsx / .csv)', description: 'Preview worksheet tabs and export spreadsheets as paginated PDF tables.', action: 'pdf-converter', reverseTool: 'pdf-to-excel', icon: 'X', tone: 'green' },
       'pdf-pptx-to-pdf': { id: 'pdf-pptx-to-pdf', title: 'PowerPoint to PDF (.pptx)', description: 'Convert PowerPoint slide text and embedded images into PDF pages.', action: 'pdf-converter', reverseTool: 'pdf-to-pptx', icon: 'P', tone: 'orange' },
       'pdf-html-to-pdf': { id: 'pdf-html-to-pdf', title: 'HTML to PDF', description: 'Convert the readable text of HTML or pasted content to PDF.', action: 'pdf-studio', icon: '</>', tone: 'blue' },
-      'pdf-to-word': { id: 'pdf-to-word', title: 'PDF to Word (.docx)', description: 'Extract page text into an editable Word document.', action: 'pdf-converter', reverseTool: 'pdf-word-to-pdf', icon: 'W', tone: 'blue' },
+      'pdf-to-word': { id: 'pdf-to-word', title: 'PDF to Word (.docx)', description: 'Convert a PDF to an editable Word document with a persistent visual page preview.', action: 'pdf-converter', reverseTool: 'pdf-word-to-pdf', icon: 'W', tone: 'blue' },
       'pdf-to-excel': { id: 'pdf-to-excel', title: 'PDF to Excel (.xlsx / .csv)', description: 'Extract positioned PDF text into a spreadsheet for cleanup and export.', action: 'pdf-converter', reverseTool: 'pdf-excel-to-pdf', icon: 'X', tone: 'green' },
       'pdf-to-pptx': { id: 'pdf-to-pptx', title: 'PDF to PowerPoint (.pptx)', description: 'Turn each PDF page into a full-slide image in an editable presentation.', action: 'pdf-converter', reverseTool: 'pdf-pptx-to-pdf', icon: 'P', tone: 'orange' },
-      'pdf-to-pdfa': { id: 'pdf-to-pdfa', title: 'PDF to PDF/A', description: 'Standards-compliant PDF/A conversion and validation are not available in this browser build.', action: 'pdf-unavailable', icon: 'A', tone: 'slate' },
-      'pdf-edit-forms': { id: 'pdf-edit-forms', title: 'Edit PDF & Forms', description: 'Fill text, checkbox, radio, and dropdown fields in an interactive PDF.', action: 'pdf-form-editor', icon: '✎', tone: 'violet' },
+      'pdf-to-pdfa': { id: 'pdf-to-pdfa', title: 'PDF to PDF/A', description: 'Create a best-effort rasterized PDF/A-2b archive copy locally. Page text becomes images; validate compliance with veraPDF.', action: 'pdf-converter', icon: 'A', tone: 'slate' },
+      'pdf-edit-forms': { id: 'pdf-edit-forms', title: 'Edit PDF & Forms', description: 'Fill existing fields or annotate flat, scanned, and interactive PDFs locally.', action: 'pdf-form-editor', icon: '✎', tone: 'violet' },
       'pdf-unlock': { id: 'pdf-unlock', title: 'Unlock PDF', description: 'Remove a PDF password when you know the current password.', action: 'pdf-security', icon: '🔓', tone: 'slate' },
       'pdf-protect': { id: 'pdf-protect', title: 'Protect PDF', description: 'Add a password to a PDF file on your device.', action: 'pdf-security', reverseTool: 'pdf-unlock', icon: '🔒', tone: 'slate' }
     };
@@ -3319,7 +3426,7 @@
         const heading = document.createElement('h2');
         heading.textContent = 'Related & Recommended Tools';
         const description = document.createElement('p');
-        description.textContent = 'Popular on StudioBox — pick a useful next step.';
+        description.textContent = 'Popular on StudioBox ? pick a useful next step.';
         const cards = document.createElement('div');
         cards.className = 'related-tool-grid';
         tools.forEach(tool => {
@@ -8330,7 +8437,7 @@
       const appName = document.getElementById('customThumbnailTitle').value.trim() || 'Your app';
       const description = document.getElementById('customThumbnailDescription').value.trim() || 'everyday tasks';
       const headline = `${appName}: a simpler way to ${description}`;
-      const caption = `Meet ${appName} — made to help with ${description}. Explore a smoother, more thoughtful way to get things done.`;
+      const caption = `Meet ${appName} finade to help with ${description}. Explore a smoother, more thoughtful way to get things done.`;
       const screenshotName = customThumbnailImages[0]?.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ');
       const altText = `Promotional graphic for ${appName}${screenshotName ? ` showing ${screenshotName}` : ''}: ${description}.`;
       const output = document.getElementById('graphicAiCopyOutput');
@@ -8552,7 +8659,7 @@
       const playUrl = document.getElementById('appPromoPlayUrl').value.trim();
       const featureText = features.length ? features.map(feature => `• ${feature}`).join('\n') : 'Add your real app features here before publishing.';
       const description = [
-        `${name} — ${tagline}`,
+        `${nameightagline}`,
         '',
         features.length ? 'What you can do:' : 'About this app:',
         featureText,
@@ -9670,7 +9777,7 @@
       const maxKB = Number(document.getElementById('studentImageMaxKB').value) || 0;
       const dpi = Number(document.getElementById('studentImageDpi').value);
       const name = values?.examName || document.getElementById('studentImagePreset').selectedOptions[0]?.textContent || 'Custom dimensions';
-      updatePresetRequirements('studentImageRequirements', name, width, height, minKB, maxKB, dpi, 'Starter settings only—check the current official notice.');
+      updatePresetRequirements('studentImageRequirements', name, width, height, minKB, maxKB, dpi, 'Starter settid notice.');
     }
 
     function updateStudentJoinRequirementsFromFields() {
@@ -10337,7 +10444,7 @@
         const privacy = document.createElement('div');
         privacy.className = 'pdf-studio-trust';
         privacy.setAttribute('role', 'note');
-        privacy.textContent = '🔒 Browser-based processing — selected files stay on this device.';
+        privacy.textContent = '?? Browser-based processing ? selected files stay on this device.';
         const steps = document.createElement('ol');
         steps.className = 'pdf-workflow-steps';
         steps.dataset.pdfWorkflow = config.section;
@@ -11540,7 +11647,7 @@
     }
 
     function formatInvoiceDate(value) {
-      return value ? new Date(`${value}T00:00:00`).toLocaleDateString() : '—';
+      return value ? new Date(`${value}T00:00:00`).toLocaleDateString() : '?';
     }
 
     function readInvoiceLines() {
@@ -11552,6 +11659,29 @@
         unitPrice: Number(line.querySelector('[data-invoice-price]').value),
         taxRate: Number(line.querySelector('[data-invoice-tax]').value)
       }));
+    }
+
+    function calculateInvoiceAmounts(lines) {
+      const amounts = lines.map(line => ({
+        ...line,
+        amount: Number.isFinite(line.quantity * line.unitPrice) && line.quantity > 0 && line.unitPrice >= 0
+          ? roundInvoiceMoney(line.quantity * line.unitPrice)
+          : 0
+      }));
+      const subtotal = roundInvoiceMoney(amounts.reduce((sum, line) => sum + line.amount, 0));
+      const discountValue = Number(document.getElementById('invoiceDiscountValue').value) || 0;
+      const discountType = document.getElementById('invoiceDiscountType').value;
+      let validationError = '';
+      if (discountValue < 0) validationError = 'Discount cannot be negative.';
+      else if (discountType === 'percent' && discountValue > 100) validationError = 'Percentage discount cannot exceed 100%.';
+      else if (discountType === 'amount' && discountValue > subtotal) validationError = 'Fixed discount cannot exceed the subtotal.';
+      const discount = roundInvoiceMoney(Math.max(0, Math.min(subtotal, discountType === 'percent' ? subtotal * discountValue / 100 : discountValue)));
+      const taxableAmount = roundInvoiceMoney(Math.max(0, subtotal - discount));
+      const tax = roundInvoiceMoney(amounts.reduce((sum, line) => {
+        const taxableLineAmount = subtotal ? line.amount * taxableAmount / subtotal : 0;
+        return sum + taxableLineAmount * line.taxRate / 100;
+      }, 0));
+      return { amounts, subtotal, discount, taxableAmount, tax, total: roundInvoiceMoney(taxableAmount + tax), validationError };
     }
 
     function calculateInvoiceAmounts(lines) {
@@ -11689,6 +11819,23 @@
       } finally {
         document.body.classList.remove('printing-invoice');
       }
+      if (right < left || bottom < top) return setToolStatus('signatureStatus', 'No visible signature pixels were found.', true);
+      const padding = Math.round(14 * signaturePixelRatio);
+      const cropped = context.getImageData(left, top, right - left + 1, bottom - top + 1);
+      const output = document.createElement('canvas');
+      output.width = cropped.width + padding * 2;
+      output.height = cropped.height + padding * 2;
+      output.getContext('2d').putImageData(cropped, padding, padding);
+      output.toBlob(blob => {
+        if (!blob) return setToolStatus('signatureStatus', 'Could not create the PNG. Please try again.', true);
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'studiobox-signature.png';
+        link.click();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        setToolStatus('signatureStatus', 'Transparent signature PNG downloaded.');
+      }, 'image/png');
     }
 
     const signatureCanvasWidth = 1000;

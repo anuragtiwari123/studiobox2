@@ -3,6 +3,7 @@
 /firebase.json
 /firestore.rules
 /functions/
+/firebase-functions/
 /node_modules/
 /src/
 /wrangler.jsonc

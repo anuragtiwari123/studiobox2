@@ -4,10 +4,11 @@
   const ACTIVATION_CODE_KEY = 'StudioBox-activation-code-v1';
   const SETTINGS_KEY = 'StudioBox-settings-v1';
   const WORKER_ENDPOINTS = Object.freeze({
-    createOrder: '/api/razorpay/create-order',
-    verifyPayment: '/api/razorpay/verify-payment',
+    createOrder: '/api/create-order',
+    verifyPayment: '/api/verify-payment',
     subscriptionStatus: '/api/razorpay/subscription-status',
-    restoreActivation: '/api/razorpay/restore-activation',
+    restoreActivation: '/api/restore-pro',
+    legacyRestoreActivation: '/api/razorpay/restore-activation',
     consumeAICredit: '/api/ai/consume-credit'
   });
   const plans = {
@@ -283,9 +284,12 @@
   function applyVerifiedMembership(status, code) {
     verifiedPro = status.verified === true && status.isPro === true;
     verifiedPlan = verifiedPro ? status.plan || 'Pro' : 'Free';
-    verifiedExpiresAt = typeof status.expiresAt === 'string' ? status.expiresAt : '';
+    const asDate = value => typeof value === 'number' || typeof value === 'string' ? new Date(value) : null;
+    const expiry = asDate(status.expiresAt);
+    const verifiedDate = asDate(status.verifiedAt);
+    verifiedExpiresAt = expiry && Number.isFinite(expiry.getTime()) ? expiry.toISOString() : '';
     verifiedPaymentId = typeof status.paymentId === 'string' ? status.paymentId : '';
-    verifiedAt = typeof status.verifiedAt === 'string' ? status.verifiedAt : '';
+    verifiedAt = verifiedDate && Number.isFinite(verifiedDate.getTime()) ? verifiedDate.toISOString() : '';
     if (code) {
       try {
         localStorage.setItem(ACTIVATION_CODE_KEY, code);
@@ -303,14 +307,18 @@
   }
 
   async function restoreWithActivationCode(code) {
-    const result = await fetch(WORKER_ENDPOINTS.restoreActivation, {
+    const requestOptions = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ activationCode: code })
-    });
+    };
+    let result = await fetch(WORKER_ENDPOINTS.restoreActivation, requestOptions);
+    if (result.status === 404 && /^SB-PRO-[23456789A-HJ-NP-Z]{10}$/.test(code.trim().toUpperCase())) {
+      result = await fetch(WORKER_ENDPOINTS.legacyRestoreActivation, requestOptions);
+    }
     const status = await result.json().catch(() => ({}));
-    if (!result.ok) throw new Error(status.error || 'Could not confirm this activation code. Check your connection and try again.');
-    if (status.verified !== true || status.isPro !== true) {
+    if (!result.ok) throw new Error(status.message || status.error || 'Could not confirm this activation code. Check your connection and try again.');
+    if ((status.valid !== true && status.verified !== true) || status.isPro !== true) {
       throw new Error('This activation code is invalid or has expired.');
     }
     applyVerifiedMembership(status, status.activationCode || code.trim().toUpperCase());
@@ -524,22 +532,51 @@
   function loadRazorpay() {
     if (window.Razorpay) return Promise.resolve();
     if (!checkoutScriptPromise) {
-      checkoutScriptPromise = new Promise((resolve, reject) => {
-        const script = document.createElement('script');
+      let script = document.querySelector('script[data-razorpay-checkout]');
+      if (script && script.dataset.checkoutState === 'failed') {
+        script.remove();
+        script = null;
+      }
+      const isNewScript = !script;
+      if (!script) {
+        script = document.createElement('script');
         script.src = 'https://checkout.razorpay.com/v1/checkout.js';
         script.async = true;
-        script.onload = () => window.Razorpay ? resolve() : reject(new Error('Razorpay Checkout loaded without its API.'));
-        script.onerror = () => {
-          script.remove();
-          reject(new Error('Could not load Razorpay Checkout. Check your connection and try again.'));
-        };
-        document.head.appendChild(script);
-      }).catch(error => {
+        script.dataset.razorpayCheckout = 'true';
+      }
+      checkoutScriptPromise = waitForRazorpayScript(script).catch(error => {
         checkoutScriptPromise = null;
         throw error;
       });
+      if (isNewScript) document.head.appendChild(script);
     }
     return checkoutScriptPromise;
+  }
+
+  function waitForRazorpayScript(script) {
+    return new Promise((resolve, reject) => {
+      script.addEventListener('load', () => {
+        if (window.Razorpay) resolve();
+        else {
+          script.remove();
+          reject(new Error('Razorpay Checkout loaded without its API.'));
+        }
+      }, { once: true });
+      script.addEventListener('error', () => {
+        script.remove();
+        reject(new Error('Could not load Razorpay Checkout. Check your connection and try again.'));
+      }, { once: true });
+    });
+  }
+
+  const embeddedCheckoutScript = document.querySelector('script[data-razorpay-checkout]');
+  if (embeddedCheckoutScript) {
+    embeddedCheckoutScript.addEventListener('load', () => {
+      embeddedCheckoutScript.dataset.checkoutState = window.Razorpay ? 'loaded' : 'failed';
+    }, { once: true });
+    embeddedCheckoutScript.addEventListener('error', () => {
+      embeddedCheckoutScript.dataset.checkoutState = 'failed';
+    }, { once: true });
   }
 
   async function authorizedRequest(endpoint, payload, token) {
@@ -581,7 +618,7 @@
     try {
       const getIdToken = window.StudioBoxAuth?.getIdToken;
       const token = typeof getIdToken === 'function' ? await getIdToken() : '';
-      const order = await authorizedRequest(WORKER_ENDPOINTS.createOrder, { planId }, token);
+      const order = await authorizedRequest(WORKER_ENDPOINTS.createOrder, { planType: planId }, token);
       if (!order.orderId || !Number.isInteger(order.amount) || order.amount <= 0) {
         throw new Error('Secure checkout could not start. No payment was taken.');
       }
@@ -603,9 +640,10 @@
           showProCheckoutStatus('Payment received. Confirming your Pro plan…');
           try {
             const verified = await authorizedRequest(WORKER_ENDPOINTS.verifyPayment, {
-              planId,
-              orderId: order.orderId,
-              payment
+              planType: planId,
+              razorpay_order_id: payment.razorpay_order_id,
+              razorpay_payment_id: payment.razorpay_payment_id,
+              razorpay_signature: payment.razorpay_signature
             }, token);
             if (verified.verified !== true || verified.isPro !== true) {
               throw new Error('The payment could not be verified. Pro access has not been enabled.');

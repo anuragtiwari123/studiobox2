@@ -1,6 +1,6 @@
 (function () {
   const activationCodeKey = 'StudioBox-activation-code-v1';
-  const blockedPages = /\/(?:login|signup|forgot-password)\.html$/i;
+  const blockedPages = /\/(?:login|signup)\.html$/i;
   const currentPath = new URL(window.location.href).pathname;
   const isSinglePageApp = Boolean(document.getElementById('accountDashboardDialog'));
   const adFormats = {
@@ -8,6 +8,7 @@
     '728x90': { key: '23dcaf898bd4096be001131de3568631', width: 728, height: 90 },
     '160x600': { key: '31d3d39b40486c29104f7dc84d2c1d00', width: 160, height: 600 }
   };
+  const nativeAdKey = 'b534026c6567f404564495c44612b91d';
   const dismissedSideAdKey = 'StudioBox-side-ad-dismissed';
   let membershipVerified = !isSinglePageApp;
   let verifiedPro = false;
@@ -42,6 +43,22 @@
     slot.appendChild(frame);
   }
 
+  function addSafeNativeCreative(slot) {
+    if (slot.dataset.safeAdFormat === 'native') return;
+    slot.dataset.safeAdFormat = 'native';
+    slot.replaceChildren();
+
+    const frame = document.createElement('iframe');
+    frame.title = 'Advertisement';
+    frame.loading = 'lazy';
+    frame.referrerPolicy = 'no-referrer';
+    frame.sandbox = 'allow-scripts';
+    frame.style.cssText = 'display:block;width:min(100%,340px);height:360px;margin:auto;border:0;overflow:hidden';
+    const containerId = `container-${nativeAdKey}`;
+    frame.srcdoc = `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;width:100%;min-height:100%;overflow:hidden}#${containerId}{width:100%;min-height:340px}</style><div id="${containerId}"></div><script async fetchpriority="high" data-cfasync="false" src="https://bauval.org/21/${nativeAdKey}"><\/script>`;
+    slot.appendChild(frame);
+  }
+
   function isPro() {
     return verifiedPro || Boolean(window.StudioBoxMembership?.isPro());
   }
@@ -57,11 +74,14 @@
 
   function ensureAdPlacements() {
     const main = document.querySelector('main') || document.body;
-    let contentSlot = document.querySelector('.ad-slot:not([data-ad-size="728x90"])');
+    let contentSlot = Array.from(document.querySelectorAll('.ad-slot'))
+      .find(slot => !slot.closest('.tool-section') && !['728x90', 'native'].includes(slot.dataset.adSize));
     if (!contentSlot) {
       contentSlot = makeAdSlot('300x250', 'Advertisement');
-      const firstCard = main.querySelector('.card');
-      if (firstCard) firstCard.after(contentSlot);
+      const firstCard = main.querySelector(':scope > .card');
+      const pageHeader = main.querySelector(':scope > .page-header');
+      if (pageHeader) pageHeader.after(contentSlot);
+      else if (firstCard) firstCard.after(contentSlot);
       else main.appendChild(contentSlot);
     } else {
       contentSlot.dataset.adSize = contentSlot.dataset.adSize || '300x250';
@@ -77,6 +97,15 @@
     const footerSlot = document.querySelector('.ad-slot[data-ad-size="728x90"]');
     if (footerSlot) {
       footerSlot.style.cssText = 'display:grid;place-items:center;min-height:100px;margin:20px auto;padding:0;border:0;border-radius:0;background:transparent';
+    }
+
+    if (!document.querySelector('.ad-slot[data-ad-size="native"]')) {
+      const nativeSlot = makeAdSlot('native', 'Native advertisement');
+      nativeSlot.style.cssText = 'display:grid;place-items:center;min-height:360px;margin:20px auto;padding:0;border:0;border-radius:0;background:transparent';
+      const contentSlot = Array.from(document.querySelectorAll('.ad-slot'))
+        .find(slot => !slot.closest('.tool-section') && !['728x90', 'native'].includes(slot.dataset.adSize));
+      if (contentSlot) contentSlot.after(nativeSlot);
+      else main.appendChild(nativeSlot);
     }
   }
 
@@ -123,14 +152,17 @@
       const hidden = suppress || Boolean(inactiveTool);
       const formatName = slot.dataset.adSize || '300x250';
       slot.dataset.adSize = formatName;
-      slot.style.minHeight = formatName === '728x90' ? '100px' : '260px';
+      slot.style.minHeight = formatName === '728x90' ? '100px' : formatName === 'native' ? '360px' : '260px';
       slot.style.margin = '20px auto';
       slot.style.padding = '0';
       slot.style.border = '0';
       slot.style.borderRadius = '0';
       slot.style.background = 'transparent';
       setSlotHidden(slot, hidden);
-      if (!hidden) addSafeCreative(slot, formatName);
+      if (!hidden) {
+        if (formatName === 'native') addSafeNativeCreative(slot);
+        else addSafeCreative(slot, formatName);
+      }
     });
     const sideAd = document.querySelector('.ad-sidebar-slot');
     if (sideAd) {
@@ -157,11 +189,13 @@
       return;
     }
     try {
-      const response = await fetch('/api/razorpay/restore-activation', {
+      const requestOptions = {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ activationCode })
-      });
+      };
+      let response = await fetch('/api/restore-pro', requestOptions);
+      if (response.status === 404) response = await fetch('/api/razorpay/restore-activation', requestOptions);
       if (!response.ok) {
         membershipVerified = false;
         verifiedPro = false;
@@ -169,8 +203,8 @@
         return;
       }
       const result = await response.json();
-      membershipVerified = result.verified === true;
-      verifiedPro = membershipVerified && result.isPro === true;
+      membershipVerified = result.valid === true || result.verified === true;
+      verifiedPro = membershipVerified && (result.isPro === true || result.valid === true);
       syncSlots();
     } catch (error) {
       console.warn('Could not verify the saved Pro activation before displaying ads.', error);

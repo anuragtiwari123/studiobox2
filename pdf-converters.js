@@ -30,7 +30,12 @@
     'pdf-to-word': {
       kind: 'pdf-to-word',
       accept: '.pdf,application/pdf',
-      hint: 'PDF · extract text, rebuild side-by-side columns, and preserve readable formatting.'
+      hint: 'PDF · choose editable text-and-table reconstruction or exact 300 DPI visual pages.'
+    },
+    'pdf-to-pdfa': {
+      kind: 'pdf-to-pdfa',
+      accept: '.pdf,application/pdf',
+      hint: 'PDF · create a best-effort rasterized PDF/A-2b archive copy locally. Text becomes page images; validate compliance with veraPDF.'
     }
   };
 
@@ -96,6 +101,13 @@
         'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js',
         'https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js'
       ]
+    },
+    pdflib: {
+      globalName: 'PDFLib',
+      urls: [
+        'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js',
+        'https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js'
+      ]
     }
   };
 
@@ -106,6 +118,8 @@
     model: null,
     running: false
   };
+  let pdfWordPreviewDialog = null;
+  let pdfWordDownloadUrl = '';
 
   function getElement(id) {
     return document.getElementById(id);
@@ -204,6 +218,211 @@
     global.setTimeout(() => URL.revokeObjectURL(url), 30000);
   }
 
+  function closePdfWordPreview() {
+    if (!pdfWordPreviewDialog) return;
+    if (pdfWordPreviewDialog.open) pdfWordPreviewDialog.close();
+    pdfWordPreviewDialog.remove();
+    pdfWordPreviewDialog = null;
+  }
+
+  function releasePdfWordDownload() {
+    if (!pdfWordDownloadUrl) return;
+    URL.revokeObjectURL(pdfWordDownloadUrl);
+    pdfWordDownloadUrl = '';
+  }
+
+  async function renderPdfCanvas(pdf, pageNumber, canvas, maxWidth) {
+    const page = await pdf.getPage(pageNumber);
+    const baseViewport = page.getViewport({ scale: 1 });
+    const cssScale = Math.min(1, maxWidth / baseViewport.width);
+    const pixelRatio = Math.min(global.devicePixelRatio || 1, 2);
+    const viewport = page.getViewport({ scale: cssScale * pixelRatio });
+    canvas.width = Math.ceil(viewport.width);
+    canvas.height = Math.ceil(viewport.height);
+    canvas.style.width = `${Math.ceil(baseViewport.width * cssScale)}px`;
+    canvas.style.height = `${Math.ceil(baseViewport.height * cssScale)}px`;
+    canvas.setAttribute('aria-label', `PDF page ${pageNumber} visual preview`);
+    const context = canvas.getContext('2d', { alpha: false });
+    if (!context) throw new Error('This browser could not create a PDF preview canvas.');
+    await page.render({ canvasContext: context, viewport }).promise;
+  }
+
+  function formatFileSize(bytes) {
+    if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+    if (bytes >= 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${bytes} bytes`;
+  }
+
+  function formatPageCount(count) {
+    const total = Number(count);
+    return `${total} page${total === 1 ? '' : 's'}`;
+  }
+
+  function openPdfWordPreview(pdf) {
+    closePdfWordPreview();
+    const dialog = document.createElement('dialog');
+    dialog.className = 'pdf-word-preview-dialog';
+    dialog.setAttribute('aria-label', 'Full PDF visual preview');
+    const header = document.createElement('header');
+    header.className = 'pdf-word-preview-dialog-header';
+    const heading = addText(header, 'strong', 'PDF visual preview');
+    heading.id = 'pdfWordPreviewDialogTitle';
+    dialog.setAttribute('aria-labelledby', heading.id);
+    const closeButton = document.createElement('button');
+    closeButton.type = 'button';
+    closeButton.className = 'btn-secondary';
+    closeButton.textContent = 'Close preview';
+    closeButton.addEventListener('click', () => dialog.close());
+    header.appendChild(closeButton);
+    const scroll = document.createElement('div');
+    scroll.className = 'pdf-word-preview-dialog-scroll';
+    const pageCards = [];
+    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+      const card = document.createElement('figure');
+      card.className = 'pdf-word-preview-page';
+      const canvas = document.createElement('canvas');
+      canvas.dataset.pageNumber = String(pageNumber);
+      canvas.setAttribute('aria-label', `PDF page ${pageNumber}`);
+      const caption = addText(card, 'figcaption', `Page ${pageNumber}`);
+      card.append(canvas, caption);
+      scroll.appendChild(card);
+      pageCards.push({ card, canvas, pageNumber });
+    }
+    dialog.append(header, scroll);
+    document.body.appendChild(dialog);
+    pdfWordPreviewDialog = dialog;
+    dialog.addEventListener('close', () => {
+      dialog.remove();
+      if (pdfWordPreviewDialog === dialog) pdfWordPreviewDialog = null;
+    }, { once: true });
+
+    const renderCard = item => {
+      if (item.canvas.dataset.rendered === 'true') return;
+      item.canvas.dataset.rendered = 'true';
+      renderPdfCanvas(pdf, item.pageNumber, item.canvas, Math.max(240, scroll.clientWidth - 48))
+        .catch(error => {
+          item.canvas.dataset.rendered = 'false';
+          console.error(`Could not render PDF preview page ${item.pageNumber}.`, error);
+          item.card.classList.add('is-preview-error');
+          item.card.setAttribute('aria-label', `Page ${item.pageNumber} preview could not be rendered`);
+        });
+    };
+
+    dialog.showModal();
+    if ('IntersectionObserver' in global) {
+      const observer = new IntersectionObserver(entries => {
+        entries.forEach(entry => {
+          if (!entry.isIntersecting) return;
+          const item = pageCards.find(candidate => candidate.card === entry.target);
+          if (item) renderCard(item);
+          observer.unobserve(entry.target);
+        });
+      }, { root: scroll, rootMargin: '240px' });
+      pageCards.forEach(item => observer.observe(item.card));
+      dialog.addEventListener('close', () => observer.disconnect(), { once: true });
+    } else {
+      pageCards.forEach(renderCard);
+    }
+  }
+
+  async function renderPdfWordCard(file, model) {
+    closePdfWordPreview();
+    const preview = getElement('pdfConverterPreview');
+    preview.replaceChildren();
+    preview.classList.add('is-word-preview');
+    const card = document.createElement('article');
+    card.className = 'pdf-word-file-card';
+    const top = document.createElement('div');
+    top.className = 'pdf-word-file-card-top';
+    const badge = addText(top, 'span', `${formatFileSize(file.size)} · ${formatPageCount(model.pdf.numPages)}`);
+    badge.className = 'pdf-word-file-badge';
+    const actions = document.createElement('div');
+    actions.className = 'pdf-word-file-actions';
+    const previewButton = document.createElement('button');
+    previewButton.type = 'button';
+    previewButton.className = 'pdf-word-icon-button';
+    previewButton.setAttribute('aria-label', 'Open visual preview of all PDF pages');
+    previewButton.title = 'Preview all pages';
+    previewButton.textContent = '🔍';
+    previewButton.addEventListener('click', () => openPdfWordPreview(model.pdf));
+    const removeButton = document.createElement('button');
+    removeButton.type = 'button';
+    removeButton.className = 'pdf-word-icon-button';
+    removeButton.setAttribute('aria-label', 'Remove PDF and choose another');
+    removeButton.title = 'Remove PDF';
+    removeButton.textContent = '×';
+    removeButton.addEventListener('click', resetPdfWordFile);
+    actions.append(previewButton, removeButton);
+    top.appendChild(actions);
+
+    const canvasWrap = document.createElement('div');
+    canvasWrap.className = 'pdf-word-file-canvas';
+    const canvas = document.createElement('canvas');
+    await renderPdfCanvas(model.pdf, 1, canvas, 250);
+    canvasWrap.appendChild(canvas);
+
+    const footer = document.createElement('div');
+    footer.className = 'pdf-word-file-card-footer';
+    const filename = addText(footer, 'strong', file.name);
+    filename.title = file.name;
+    const addButton = document.createElement('button');
+    addButton.type = 'button';
+    addButton.className = 'pdf-word-add-file';
+    addButton.setAttribute('aria-label', 'Add or replace PDF');
+    addButton.innerHTML = '<span class="pdf-word-add-icon" aria-hidden="true">+</span><span class="pdf-word-file-count">1 PDF</span>';
+    addButton.addEventListener('click', () => {
+      const input = getElement('pdfConverterFile');
+      input.value = '';
+      input.click();
+    });
+    footer.append(filename, addButton);
+    card.append(top, canvasWrap, footer);
+    preview.appendChild(card);
+    getElement('pdfConverterDropzone').hidden = true;
+  }
+
+  function renderPdfWordSuccess(blob) {
+    releasePdfWordDownload();
+    pdfWordDownloadUrl = URL.createObjectURL(blob);
+    const output = getElement('pdfConverterOutput');
+    output.replaceChildren();
+    output.hidden = false;
+    const banner = document.createElement('div');
+    banner.className = 'pdf-word-success';
+    const message = addText(banner, 'strong', 'Converted to Word (.docx) successfully!');
+    message.setAttribute('role', 'status');
+    const actions = document.createElement('div');
+    actions.className = 'pdf-word-success-actions';
+    const download = document.createElement('a');
+    download.className = 'btn-primary';
+    download.href = pdfWordDownloadUrl;
+    download.download = `${safeBaseName(state.file.name)}.docx`;
+    download.textContent = 'Download Word File';
+    const reset = document.createElement('button');
+    reset.type = 'button';
+    reset.className = 'btn-secondary';
+    reset.textContent = 'Convert Another PDF';
+    reset.addEventListener('click', resetPdfWordFile);
+    actions.append(download, reset);
+    banner.appendChild(actions);
+    output.appendChild(banner);
+  }
+
+  function resetPdfWordFile() {
+    closePdfWordPreview();
+    releasePdfWordDownload();
+    state.file = null;
+    state.model = null;
+    getElement('pdfConverterFile').value = '';
+    getElement('pdfConverterRunButton').disabled = true;
+    getElement('pdfConverterDropzone').hidden = false;
+    getElement('pdfConverterPreview').classList.remove('is-word-preview');
+    clearPreview();
+    clearOutput();
+    setStatus('pdfConverterFileStatus', '');
+    setStatus('pdfConverterStatus', 'Choose another PDF when you are ready.');
+  }
+
   function safeBaseName(filename) {
     return filename.replace(/\.[^.]+$/, '').replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').slice(0, 100) || 'converted-file';
   }
@@ -217,12 +436,15 @@
   }
 
   function clearOutput() {
+    releasePdfWordDownload();
     getElement('pdfConverterOutput').replaceChildren();
     getElement('pdfConverterOutput').hidden = true;
     getElement('pdfConverterFormatActions').hidden = true;
   }
 
   function clearPreview() {
+    closePdfWordPreview();
+    getElement('pdfConverterPreview').classList.remove('is-word-preview');
     getElement('pdfConverterPreview').replaceChildren();
   }
 
@@ -552,8 +774,10 @@
     setStatus('pdfConverterStatus', `Created ${model.slides.length} PDF pages locally.${suffix}`);
   }
 
-  function textItemsToRows(items, styles = {}) {
-    const sorted = items.filter(item => typeof item.str === 'string' && item.str.trim()).map(item => {
+  function textItemsToRows(items, styles = {}, itemColors = []) {
+    const sorted = items.map((item, index) => ({ item, color: itemColors[index] || '000000' }))
+      .filter(({ item }) => typeof item.str === 'string' && item.str.trim())
+      .map(({ item, color }) => {
       const transform = item.transform || [];
       const fontName = String(item.fontName || '');
       const style = styles[fontName] || {};
@@ -569,7 +793,8 @@
         height: fontSize,
         fontSize,
         bold: /bold|black|demi|semibold/i.test(`${fontName} ${fontFamily}`),
-        italic: /italic|oblique/i.test(`${fontName} ${fontFamily}`)
+        italic: /italic|oblique/i.test(`${fontName} ${fontFamily}`),
+        color
       };
     }).sort((left, right) => right.y - left.y || left.x - right.x);
     const lines = [];
@@ -621,7 +846,8 @@
           text: `${needsSpace && !split ? ' ' : ''}${item.text}`,
           fontSize: item.fontSize,
           bold: item.bold,
-          italic: item.italic
+          italic: item.italic,
+          color: item.color
         };
         currentRuns.push(run);
         runs.push(run);
@@ -646,19 +872,223 @@
     });
   }
 
-  async function extractPdfModel(file, renderPreview) {
+  function multiplyPdfTransforms(left, right) {
+    return [
+      left[0] * right[0] + left[2] * right[1],
+      left[1] * right[0] + left[3] * right[1],
+      left[0] * right[2] + left[2] * right[3],
+      left[1] * right[2] + left[3] * right[3],
+      left[0] * right[4] + left[2] * right[5] + left[4],
+      left[1] * right[4] + left[3] * right[5] + left[5]
+    ];
+  }
+
+  function pdfColorFromOperator(operation, args) {
+    const component = index => Number(args?.[index] ?? args?.[String(index)] ?? 0);
+    const byte = value => {
+      const scaled = Math.abs(value) <= 1 ? value * 255 : value;
+      return Math.max(0, Math.min(255, Math.round(scaled)));
+    };
+    if (operation === 'setFillRGBColor') {
+      return `#${[0, 1, 2].map(index => byte(component(index)).toString(16).padStart(2, '0')).join('')}`.toUpperCase();
+    }
+    if (operation === 'setFillGray') {
+      const gray = byte(component(0)).toString(16).padStart(2, '0');
+      return `#${gray}${gray}${gray}`.toUpperCase();
+    }
+    if (operation === 'setFillCMYKColor') {
+      const cyan = component(0);
+      const magenta = component(1);
+      const yellow = component(2);
+      const black = component(3);
+      const rgb = [
+        1 - Math.min(1, cyan * (1 - black) + black),
+        1 - Math.min(1, magenta * (1 - black) + black),
+        1 - Math.min(1, yellow * (1 - black) + black)
+      ];
+      return `#${rgb.map(byte).map(value => value.toString(16).padStart(2, '0')).join('')}`.toUpperCase();
+    }
+    return null;
+  }
+
+  function textFromPdfOperator(value) {
+    if (Array.isArray(value)) return value.map(textFromPdfOperator).join('');
+    if (value && typeof value === 'object' && typeof value.unicode === 'string') return value.unicode;
+    return '';
+  }
+
+  function mapPdfTextColors(items, textColors) {
+    let cursor = 0;
+    return items.map(item => {
+      const text = typeof item?.str === 'string' ? item.str.trim() : '';
+      if (!text) return '000000';
+      for (; cursor < textColors.length; cursor += 1) {
+        const entry = textColors[cursor];
+        if (entry.text && (entry.text === text || entry.text.includes(text) || text.includes(entry.text))) {
+          cursor += 1;
+          return entry.color.slice(1);
+        }
+      }
+      return '000000';
+    });
+  }
+
+  async function pdfImageObject(page, objectId) {
+    return new Promise((resolve, reject) => {
+      try {
+        page.objs.get(objectId, resolve);
+      } catch (error) {
+        reject(error);
+      }
+    });
+  }
+
+  async function imageObjectPng(imageObject, width, height) {
+    if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1
+      || width > 32767 || height > 32767 || width * height > 80000000) {
+      return null;
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext('2d');
+    if (!context) return null;
+    const source = imageObject?.bitmap || imageObject;
+    let drawn = false;
+    try {
+      context.drawImage(source, 0, 0, width, height);
+      drawn = true;
+    } catch {}
+    if (!drawn && imageObject?.data) {
+      const sourceData = imageObject.data;
+      const imageData = context.createImageData(width, height);
+      if (sourceData.length === width * height * 4) {
+        imageData.data.set(sourceData);
+        drawn = true;
+      } else if (sourceData.length === width * height * 3) {
+        for (let sourceIndex = 0, targetIndex = 0; sourceIndex < sourceData.length; sourceIndex += 3, targetIndex += 4) {
+          imageData.data[targetIndex] = sourceData[sourceIndex];
+          imageData.data[targetIndex + 1] = sourceData[sourceIndex + 1];
+          imageData.data[targetIndex + 2] = sourceData[sourceIndex + 2];
+          imageData.data[targetIndex + 3] = 255;
+        }
+        drawn = true;
+      }
+      if (drawn) context.putImageData(imageData, 0, 0);
+    }
+    if (!drawn) {
+      canvas.width = 0;
+      canvas.height = 0;
+      return null;
+    }
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+    canvas.width = 0;
+    canvas.height = 0;
+    return blob ? new Uint8Array(await blob.arrayBuffer()) : null;
+  }
+
+  async function extractPdfPageAssets(pdfjsLib, page, viewport, content) {
+    const result = { images: [], colorsByItem: [], unsupportedImages: 0 };
+    let operatorList;
+    try {
+      operatorList = await page.getOperatorList();
+    } catch (error) {
+      console.warn(`Could not inspect PDF page ${page.pageNumber} for embedded assets.`, error);
+      result.unsupportedImages += 1;
+      return result;
+    }
+    const operationNames = new Map(Object.entries(pdfjsLib.OPS).map(([name, id]) => [id, name]));
+    const textColors = [];
+    const stack = [];
+    let transform = [1, 0, 0, 1, 0, 0];
+    let fillColor = '#000000';
+    for (let index = 0; index < operatorList.fnArray.length; index += 1) {
+      const operationId = operatorList.fnArray[index];
+      const operation = operationNames.get(operationId) || '';
+      const args = operatorList.argsArray[index];
+      if (operation === 'save') {
+        stack.push(transform);
+        transform = transform.slice();
+        continue;
+      }
+      if (operation === 'restore') {
+        transform = stack.pop() || [1, 0, 0, 1, 0, 0];
+        continue;
+      }
+      if (operation === 'transform' && Array.isArray(args)) {
+        transform = multiplyPdfTransforms(transform, args);
+        continue;
+      }
+      const nextColor = pdfColorFromOperator(operation, args);
+      if (nextColor) {
+        fillColor = nextColor;
+        continue;
+      }
+      if (operation === 'showText' || operation === 'showSpacedText') {
+        textColors.push({ text: textFromPdfOperator(args), color: fillColor });
+        continue;
+      }
+      if (!operation.startsWith('paint') || !/Image/i.test(operation)) continue;
+      if (operation !== 'paintImageXObject' && operation !== 'paintInlineImageXObject') {
+        result.unsupportedImages += 1;
+        continue;
+      }
+
+      try {
+        const imageObject = operation === 'paintInlineImageXObject'
+          ? args?.[0]
+          : await pdfImageObject(page, args?.[0]);
+        const width = Number(imageObject?.width || args?.[1]);
+        const height = Number(imageObject?.height || args?.[2]);
+        const data = await imageObjectPng(imageObject, width, height);
+        if (!data) {
+          result.unsupportedImages += 1;
+          continue;
+        }
+        const [a, b, c, d, e, f] = transform;
+        const points = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([x, y]) => (
+          viewport.convertToViewportPoint(a * x + c * y + e, b * x + d * y + f)
+        ));
+        const xs = points.map(point => point[0]);
+        const ys = points.map(point => point[1]);
+        result.images.push({
+          data,
+          x: Math.min(...xs),
+          y: Math.min(...ys),
+          width: Math.max(...xs) - Math.min(...xs),
+          height: Math.max(...ys) - Math.min(...ys)
+        });
+      } catch (error) {
+        console.warn(`Could not extract an embedded image from PDF page ${page.pageNumber}.`, error);
+        result.unsupportedImages += 1;
+      }
+    }
+    result.colorsByItem = mapPdfTextColors(content.items, textColors);
+    return result;
+  }
+
+  async function loadPdfDocument(file) {
     const pdfjsLib = await loadLibrary('pdfjs');
     if (pdfjsLib.GlobalWorkerOptions) {
       pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
     }
-    const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+    return pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  }
+
+  async function extractPdfModel(file, renderPreview, includeImages = false) {
+    const pdf = await loadPdfDocument(file);
+    const pdfjsLib = includeImages ? await loadLibrary('pdfjs') : null;
     if (pdf.numPages > 250) throw new Error('This file has more than 250 pages. Split it into smaller files for reliable in-browser processing.');
     const pages = [];
     for (let number = 1; number <= pdf.numPages; number += 1) {
       const page = await pdf.getPage(number);
       const content = await page.getTextContent();
-      const lines = textItemsToRows(content.items, content.styles);
-      pages.push({ number, lines, viewport: page.getViewport({ scale: 1 }) });
+      const viewport = page.getViewport({ scale: 1 });
+      const assets = includeImages
+        ? await extractPdfPageAssets(pdfjsLib, page, viewport, content)
+        : { images: [], colorsByItem: [], unsupportedImages: 0 };
+      const lines = textItemsToRows(content.items, content.styles, assets.colorsByItem);
+      pages.push({ number, lines, viewport, images: assets.images, unsupportedImages: assets.unsupportedImages });
       if (renderPreview && number <= 4) {
         const previewScale = Math.min(1, 260 / page.getViewport({ scale: 1 }).width);
         const viewport = page.getViewport({ scale: previewScale });
@@ -690,22 +1120,33 @@
   async function previewPdf(toolKind, file) {
     setStatus('pdfConverterFileStatus', 'Reading PDF pages locally…');
     clearPreview();
-    const model = await extractPdfModel(file, toolKind === 'pdf-to-pptx');
+    if (toolKind === 'pdf-to-pdfa') {
+      const pdf = await loadPdfDocument(file);
+      if (pdf.numPages > 100) throw new Error('This file has more than 100 pages. Split it into smaller files to keep PDF/A conversion reliable.');
+      state.model = {
+        pdf,
+        pages: Array.from({ length: pdf.numPages }, (_, index) => ({ number: index + 1 }))
+      };
+      const canvas = document.createElement('canvas');
+      canvas.className = 'pdf-word-preview-thumbnail';
+      await renderPdfCanvas(pdf, 1, canvas, 250);
+      const message = addText(getElement('pdfConverterPreview'), 'p', `${formatPageCount(pdf.numPages)} · visual page preview. Output rasterizes each page; validate the result with veraPDF before relying on archival compliance.`, 'tool-note');
+      message.prepend(canvas);
+      setStatus('pdfConverterFileStatus', `${file.name} · ${formatPageCount(pdf.numPages)} ready.`);
+      return;
+    }
+    const model = await extractPdfModel(file, toolKind === 'pdf-to-pptx', toolKind === 'pdf-to-word');
     state.model = model;
     if (toolKind === 'pdf-to-excel') {
       const table = pdfModelToTable(model);
       state.model.table = table;
       renderTablePreview(getElement('pdfConverterPreview'), table.headers, table.rows, `${model.pages.length} pages · ${table.rows.length} extracted text rows`);
     } else if (toolKind === 'pdf-to-word') {
-      addText(getElement('pdfConverterPreview'), 'strong', `${model.pages.length} pages · extracted text preview`);
-      model.pages.slice(0, 4).forEach(page => {
-        addText(getElement('pdfConverterPreview'), 'p', `Page ${page.number}`, 'tool-note');
-        page.lines.slice(0, 8).forEach(line => addText(getElement('pdfConverterPreview'), 'p', line.text));
-      });
+      await renderPdfWordCard(file, model);
     } else {
       addText(getElement('pdfConverterPreview'), 'strong', `${model.pages.length} PDF pages · first 4 page previews shown`);
     }
-    setStatus('pdfConverterFileStatus', `${file.name} · ${model.pages.length} pages ready.`);
+    setStatus('pdfConverterFileStatus', `${file.name} · ${formatPageCount(model.pages.length)} ready.`);
   }
 
   async function pdfToExcel() {
@@ -867,14 +1308,118 @@
     return sorted.length ? sorted[Math.floor(sorted.length / 2)] : 10;
   }
 
+  async function renderPdfPagePng(pdf, pageInfo) {
+    const page = await pdf.getPage(pageInfo.number);
+    const scale = 300 / 72;
+    const viewport = page.getViewport({ scale });
+    const width = Math.ceil(viewport.width);
+    const height = Math.ceil(viewport.height);
+    if (width > 32767 || height > 32767 || width * height > 80000000) {
+      throw new Error(`PDF page ${pageInfo.number} is too large to render safely at 300 DPI.`);
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext('2d', { alpha: false });
+    if (!context) throw new Error('Could not create a canvas for the 300 DPI page image.');
+    await page.render({ canvasContext: context, viewport, background: '#ffffff' }).promise;
+    const imageBlob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+    canvas.width = 0;
+    canvas.height = 0;
+    if (!imageBlob) throw new Error(`Could not encode PDF page ${pageInfo.number} at 300 DPI.`);
+    return {
+      data: new Uint8Array(await imageBlob.arrayBuffer()),
+      width: Math.round(pageInfo.viewport.width * 96 / 72),
+      height: Math.round(pageInfo.viewport.height * 96 / 72)
+    };
+  }
+
+  async function buildExactVisualWordDocument(docx, model) {
+    if (model.pages.length > 50) {
+      throw new Error('Exact Visual Layout supports up to 50 pages per export at 300 DPI. Split this PDF into smaller files.');
+    }
+    const sections = [];
+    for (const [index, page] of model.pages.entries()) {
+      const pageWidth = Math.round(page.viewport.width * 20);
+      const pageHeight = Math.round(page.viewport.height * 20);
+      if (pageWidth > 31680 || pageHeight > 31680) {
+        throw new Error(`PDF page ${page.number} exceeds Word's maximum page size.`);
+      }
+      const image = await renderPdfPagePng(model.pdf, page);
+      sections.push({
+        properties: {
+          ...(index ? { type: docx.SectionType?.NEXT_PAGE || 'nextPage' } : {}),
+          page: {
+            size: { width: pageWidth, height: pageHeight },
+            margin: { top: 0, right: 0, bottom: 0, left: 0 }
+          }
+        },
+        children: [new docx.Paragraph({
+          children: [new docx.ImageRun({
+            data: image.data,
+            transformation: { width: image.width, height: image.height }
+          })],
+          spacing: { before: 0, after: 0 }
+        })]
+      });
+    }
+    return new docx.Document({
+      creator: 'StudioBox',
+      title: safeBaseName(state.file.name),
+      sections
+    });
+  }
+
   async function pdfToWord() {
-    if (!state.model?.pages?.length) throw new Error('Choose a PDF with readable text first.');
+    if (!state.model?.pages?.length) throw new Error('Choose a PDF first.');
     const docx = await loadLibrary('docx');
+    const visualMode = getElement('pdfConverterWordMode')?.value === 'visual';
+    if (visualMode) {
+      const documentFile = await buildExactVisualWordDocument(docx, state.model);
+      const blob = await docx.Packer.toBlob(documentFile);
+      state.model.exportBlobs = { docx: blob };
+      if (global.StudioBoxSettings?.autoDownloadEnabled?.() !== false) {
+        downloadBlob(blob, `${safeBaseName(state.file.name)}.docx`);
+      }
+      renderPdfWordSuccess(blob);
+      setStatus('pdfConverterStatus', `Converted ${formatPageCount(state.model.pages.length)} at 300 DPI. The PDF preview remains available; page images preserve the original visual layout but are not editable.`);
+      return;
+    }
+    if (!state.model.pages.some(page => page.lines.length)) {
+      throw new Error('No selectable text was found. Scanned PDFs can be exported using Exact Visual Layout, or run OCR first for editable text.');
+    }
     const children = [];
     const allSizes = state.model.pages.flatMap(page => page.lines.map(line => line.fontSize));
     const typicalSize = median(allSizes);
     for (const page of state.model.pages) {
       if (page.number > 1) children.push(new docx.Paragraph({ children: [new docx.PageBreak()] }));
+      page.images.forEach(image => {
+        children.push(new docx.Paragraph({
+          children: [new docx.ImageRun({
+            data: image.data,
+            transformation: {
+              width: Math.max(1, image.width * 96 / 72),
+              height: Math.max(1, image.height * 96 / 72)
+            },
+            floating: {
+              horizontalPosition: {
+                relative: docx.HorizontalPositionRelativeFrom.PAGE,
+                offset: Math.round(image.x * 12700)
+              },
+              verticalPosition: {
+                relative: docx.VerticalPositionRelativeFrom.PAGE,
+                offset: Math.round(image.y * 12700)
+              },
+              wrap: { type: docx.TextWrappingType.NONE },
+              behindDocument: true,
+              allowOverlap: true,
+              layoutInCell: true,
+              lockAnchor: true
+            }
+          })],
+          spacing: { before: 0, after: 0 }
+        }));
+      });
       let previousY = null;
       let tableRows = [];
       const flushTable = () => {
@@ -907,7 +1452,8 @@
                 text: '',
                 fontSize: typicalSize,
                 bold: false,
-                italic: false
+                italic: false,
+                color: '000000'
               }];
               return new docx.TableCell({
                 width: { size: columnWidths[columnIndex], type: docx.WidthType.DXA },
@@ -916,7 +1462,8 @@
                     text: run.text,
                     size: Math.max(16, Math.min(48, Math.round(run.fontSize * 2))),
                     bold: run.bold,
-                    italics: run.italic
+                    italics: run.italic,
+                    color: run.color
                   }))
                 })]
               });
@@ -951,7 +1498,8 @@
             text: run.text,
             size: Math.max(16, Math.min(48, Math.round(run.fontSize * 2))),
             bold: isHeading || run.bold,
-            italics: run.italic
+            italics: run.italic,
+            color: run.color
           })),
           ...(isHeading ? { heading: docx.HeadingLevel.HEADING_2 } : {}),
           indent: { left: Math.max(0, Math.round((line.x - 36) * 20)) },
@@ -978,8 +1526,190 @@
       }]
     });
     const blob = await docx.Packer.toBlob(documentFile);
-    downloadBlob(blob, `${safeBaseName(state.file.name)}.docx`);
-    setStatus('pdfConverterStatus', `Created an editable Word document from ${state.model.pages.length} pages with detected columns and tables preserved.`);
+    state.model.exportBlobs = { docx: blob };
+    if (global.StudioBoxSettings?.autoDownloadEnabled?.() !== false) {
+      downloadBlob(blob, `${safeBaseName(state.file.name)}.docx`);
+    }
+    renderPdfWordSuccess(blob);
+    const unsupportedImages = state.model.pages.reduce((total, page) => total + page.unsupportedImages, 0);
+    const assetWarning = unsupportedImages
+      ? ` ${unsupportedImages} image element(s) could not be rebuilt; use Exact Visual Layout to preserve every page element.`
+      : '';
+    setStatus('pdfConverterStatus', `Converted ${formatPageCount(state.model.pages.length)} into an editable text-and-table layout with extracted logos/images and text colors. Use Exact Visual Layout when logos, watermarks, or page styling must remain pixel-identical.${assetWarning}`);
+  }
+
+  function createSrgbProfile() {
+    const encoder = new TextEncoder();
+    const writeAscii = (bytes, offset, value) => {
+      bytes.set(encoder.encode(value), offset);
+    };
+    const writeU16 = (view, offset, value) => view.setUint16(offset, value, false);
+    const writeU32 = (view, offset, value) => view.setUint32(offset, value, false);
+    const writeFixed = (view, offset, value) => view.setInt32(offset, Math.round(value * 65536), false);
+    const wrapTag = (signature, payload) => {
+      const bytes = new Uint8Array(8 + payload.length);
+      writeAscii(bytes, 0, signature);
+      bytes.set(payload, 8);
+      return bytes;
+    };
+    const xyzTag = (x, y, z) => {
+      const payload = new Uint8Array(12);
+      const view = new DataView(payload.buffer);
+      writeFixed(view, 0, x);
+      writeFixed(view, 4, y);
+      writeFixed(view, 8, z);
+      return wrapTag('XYZ ', payload);
+    };
+    const textTag = text => wrapTag('text', encoder.encode(`${text}\0`));
+    const descriptionTag = text => {
+      const ascii = encoder.encode(`${text}\0`);
+      const payload = new Uint8Array(4 + 4 + ascii.length + 4 + 4 + 2 + 1 + 67);
+      const view = new DataView(payload.buffer);
+      writeU32(view, 4, ascii.length);
+      payload.set(ascii, 8);
+      return wrapTag('desc', payload);
+    };
+    const curveTag = () => {
+      const payload = new Uint8Array(2 + 2 + 7 * 4);
+      const view = new DataView(payload.buffer);
+      writeU16(view, 0, 4);
+      [2.4, 1 / 1.055, 0.055 / 1.055, 1 / 12.92, 0.04045, 0, 0]
+        .forEach((value, index) => writeFixed(view, 4 + index * 4, value));
+      return wrapTag('para', payload);
+    };
+    const tags = [
+      ['desc', descriptionTag('StudioBox sRGB IEC61966-2.1')],
+      ['cprt', textTag('StudioBox sRGB output profile')],
+      ['wtpt', xyzTag(0.9642, 1, 0.8249)],
+      ['rXYZ', xyzTag(0.4360747, 0.2225045, 0.0139322)],
+      ['gXYZ', xyzTag(0.3850649, 0.7168786, 0.0971045)],
+      ['bXYZ', xyzTag(0.1430804, 0.0606169, 0.7141733)],
+      ['rTRC', curveTag()],
+      ['gTRC', curveTag()],
+      ['bTRC', curveTag()]
+    ];
+    const tableEnd = 132 + tags.length * 12;
+    const totalLength = tags.reduce((length, [, tag]) => length + Math.ceil(tag.length / 4) * 4, tableEnd);
+    const profile = new Uint8Array(totalLength);
+    const view = new DataView(profile.buffer);
+    writeU32(view, 0, totalLength);
+    writeAscii(profile, 4, 'STBX');
+    writeU32(view, 8, 0x02100000);
+    writeAscii(profile, 12, 'mntr');
+    writeAscii(profile, 16, 'RGB ');
+    writeAscii(profile, 20, 'XYZ ');
+    const now = new Date();
+    [now.getUTCFullYear(), now.getUTCMonth() + 1, now.getUTCDate(), now.getUTCHours(), now.getUTCMinutes(), now.getUTCSeconds()]
+      .forEach((value, index) => writeU16(view, 24 + index * 2, value));
+    writeAscii(profile, 36, 'acsp');
+    writeAscii(profile, 40, 'APPL');
+    writeAscii(profile, 48, 'STBX');
+    writeAscii(profile, 52, 'STBX');
+    writeAscii(profile, 56, 'SRGB');
+    writeU16(view, 68, 0);
+    writeFixed(view, 72, 0.9642);
+    writeFixed(view, 76, 1);
+    writeFixed(view, 80, 0.8249);
+    writeAscii(profile, 80, 'STBX');
+    writeU32(view, 128, tags.length);
+    let offset = tableEnd;
+    tags.forEach(([signature, tag], index) => {
+      offset = Math.ceil(offset / 4) * 4;
+      const entry = 132 + index * 12;
+      writeAscii(profile, entry, signature);
+      writeU32(view, entry + 4, offset);
+      writeU32(view, entry + 8, tag.length);
+      profile.set(tag, offset);
+      offset += Math.ceil(tag.length / 4) * 4;
+    });
+    return profile;
+  }
+
+  function xmlEscape(value) {
+    return value.replace(/[<>&"']/g, character => ({
+      '<': '&lt;',
+      '>': '&gt;',
+      '&': '&amp;',
+      '"': '&quot;',
+      "'": '&apos;'
+    })[character]);
+  }
+
+  function addPdfAMetadata(PDFLib, document, title) {
+    const created = new Date().toISOString();
+    const escapedTitle = xmlEscape(title);
+    const metadata = `<?xpacket begin="\uFEFF" id="W5M0MpCehiHzreSzNTczkc9d"?><x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:pdfaid="http://www.aiim.org/pdfa/ns/id/" pdfaid:part="2" pdfaid:conformance="B" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:xmp="http://ns.adobe.com/xap/1.0/"><dc:title><rdf:Alt><rdf:li xml:lang="x-default">${escapedTitle}</rdf:li></rdf:Alt></dc:title><dc:creator><rdf:Seq><rdf:li>StudioBox</rdf:li></rdf:Seq></dc:creator><xmp:CreatorTool>StudioBox PDF/A converter</xmp:CreatorTool><xmp:CreateDate>${created}</xmp:CreateDate><xmp:ModifyDate>${created}</xmp:ModifyDate></rdf:Description></rdf:RDF></x:xmpmeta><?xpacket end="w"?>`;
+    const { PDFName, PDFNumber, PDFString } = PDFLib;
+    const context = document.context;
+    const profileStream = context.stream(createSrgbProfile());
+    profileStream.dict.set(PDFName.of('N'), PDFNumber.of(3));
+    const profileRef = context.register(profileStream);
+    const outputIntent = context.obj({
+      Type: PDFName.of('OutputIntent'),
+      S: PDFName.of('GTS_PDFA2'),
+      OutputConditionIdentifier: PDFString.of('sRGB IEC61966-2.1'),
+      Info: PDFString.of('StudioBox sRGB output profile'),
+      DestOutputProfile: profileRef
+    });
+    document.catalog.set(PDFName.of('OutputIntents'), context.obj([context.register(outputIntent)]));
+    const metadataStream = context.stream(new TextEncoder().encode(metadata), {
+      Type: PDFName.of('Metadata'),
+      Subtype: PDFName.of('XML')
+    });
+    document.catalog.set(PDFName.of('Metadata'), context.register(metadataStream));
+  }
+
+  async function pdfToPdfA() {
+    const source = state.model?.pdf;
+    if (!source) throw new Error('Choose a PDF before creating a PDF/A copy.');
+    const [PDFLib, pdfjsLib] = await Promise.all([loadLibrary('pdflib'), loadLibrary('pdfjs')]);
+    const output = await PDFLib.PDFDocument.create();
+    const title = `${safeBaseName(state.file.name)} - best-effort PDF/A-2b archive copy`;
+    output.setTitle(title);
+    output.setAuthor('StudioBox');
+    output.setCreator('StudioBox PDF/A converter');
+    output.setProducer('StudioBox PDF/A converter');
+    output.setSubject('Best-effort rasterized PDF/A-2b archive copy; validate independently');
+    output.setCreationDate(new Date());
+    output.setModificationDate(new Date());
+    addPdfAMetadata(PDFLib, output, title);
+
+    for (let pageNumber = 1; pageNumber <= source.numPages; pageNumber += 1) {
+      setStatus('pdfConverterStatus', `Creating PDF/A archive page ${pageNumber} of ${source.numPages}…`);
+      const page = await source.getPage(pageNumber);
+      const baseViewport = page.getViewport({ scale: 1 });
+      const scale = Math.min(2, 3000 / Math.max(baseViewport.width, baseViewport.height));
+      const viewport = page.getViewport({ scale });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.ceil(viewport.width);
+      canvas.height = Math.ceil(viewport.height);
+      const context = canvas.getContext('2d', { alpha: false });
+      if (!context) throw new Error('This browser could not create the PDF/A rendering canvas.');
+      context.fillStyle = '#ffffff';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({
+        canvasContext: context,
+        viewport,
+        annotationMode: pdfjsLib.AnnotationMode?.ENABLE
+      }).promise;
+      const imageBlob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.95));
+      canvas.width = 0;
+      canvas.height = 0;
+      if (!imageBlob) throw new Error(`Could not encode PDF/A archive page ${pageNumber}.`);
+      const image = await output.embedJpg(new Uint8Array(await imageBlob.arrayBuffer()));
+      const outputPage = output.addPage([baseViewport.width, baseViewport.height]);
+      outputPage.drawImage(image, {
+        x: 0,
+        y: 0,
+        width: baseViewport.width,
+        height: baseViewport.height
+      });
+    }
+
+    const bytes = await output.save({ useObjectStreams: false });
+    const blob = new Blob([bytes], { type: 'application/pdf' });
+    downloadBlob(blob, `${safeBaseName(state.file.name)}-PDF-A-2b-best-effort.pdf`);
+    setStatus('pdfConverterStatus', 'Created a best-effort rasterized archive PDF with PDF/A-2b metadata. Page text is now image-based; the output is not certified, so validate it with veraPDF before relying on archival compliance.');
   }
 
   async function convert() {
@@ -998,13 +1728,14 @@
       else if (kind === 'pdf-to-pptx') await pdfToPptx();
       else if (kind === 'word-to-pdf') await wordToPdf();
       else if (kind === 'pdf-to-word') await pdfToWord();
+      else if (kind === 'pdf-to-pdfa') await pdfToPdfA();
       else throw new Error('This converter route is not configured.');
     } catch (error) {
       setStatus('pdfConverterStatus', error.message || 'Conversion failed. Please try another file.', true);
     } finally {
       state.running = false;
       button.disabled = !state.file;
-      button.textContent = 'Convert & Download';
+      button.textContent = state.toolId === 'pdf-to-pdfa' ? 'Create PDF/A' : 'Convert & Download';
     }
   }
 
@@ -1014,10 +1745,11 @@
       state.model = null;
       clearOutput();
       clearPreview();
+      getElement('pdfConverterDropzone').hidden = false;
       setStatus('pdfConverterFileStatus', 'Preparing file preview…');
       if (kind === 'excel-to-pdf') await previewExcel(file);
       else if (kind === 'pptx-to-pdf') await previewPptx(file);
-      else if (['pdf-to-excel', 'pdf-to-word', 'pdf-to-pptx'].includes(kind)) await previewPdf(kind, file);
+      else if (['pdf-to-excel', 'pdf-to-word', 'pdf-to-pptx', 'pdf-to-pdfa'].includes(kind)) await previewPdf(kind, file);
       else if (kind === 'word-to-pdf') {
         const mammoth = await loadLibrary('mammoth');
         const converted = await mammoth.convertToHtml({ arrayBuffer: await file.arrayBuffer() });
@@ -1026,8 +1758,12 @@
         setStatus('pdfConverterFileStatus', `${file.name} · Word structure ready for PDF conversion.`);
       }
       getElement('pdfConverterRunButton').disabled = false;
+      if (kind === 'pdf-to-word' || kind === 'pdf-to-pdfa') {
+        getElement('pdfConverterRunButton').textContent = kind === 'pdf-to-word' ? 'Convert & Download' : 'Create PDF/A';
+      }
     } catch (error) {
       state.model = null;
+      getElement('pdfConverterDropzone').hidden = false;
       getElement('pdfConverterRunButton').disabled = true;
       setStatus('pdfConverterFileStatus', error.message || 'Could not preview this file.', true);
     }
@@ -1042,6 +1778,7 @@
       state.file = null;
       state.model = null;
       getElement('pdfConverterRunButton').disabled = true;
+      getElement('pdfConverterDropzone').hidden = false;
       setStatus('pdfConverterFileStatus', `Choose a supported file: ${allowedExtensions.join(', ')}.`, true);
       clearPreview();
       return;
@@ -1050,6 +1787,7 @@
       getElement('pdfConverterFile').value = '';
       state.file = null;
       getElement('pdfConverterRunButton').disabled = true;
+      getElement('pdfConverterDropzone').hidden = false;
       setStatus('pdfConverterFileStatus', 'This file is larger than 100 MB. Use a smaller file to avoid browser memory issues.', true);
       clearPreview();
       return;
@@ -1072,6 +1810,8 @@
     state.running = false;
     const input = getElement('pdfConverterFile');
     input.value = '';
+    getElement('pdfConverterDropzone').hidden = false;
+    getElement('pdfConverterRunButton').textContent = config.kind === 'pdf-to-pdfa' ? 'Create PDF/A' : 'Convert & Download';
     input.accept = config.accept;
     input.onchange = () => acceptFile(input.files?.[0]);
     getElement('pdfConverterDropTitle').textContent = `Choose a ${config.kind.includes('pdf') || config.kind === 'pptx-to-pdf' ? 'file' : 'document'} to convert`;
@@ -1079,10 +1819,24 @@
     getElement('pdfConverterOrientationField').hidden = !['excel-to-pdf', 'word-to-pdf'].includes(config.kind);
     getElement('pdfConverterPageSizeField').hidden = !['excel-to-pdf', 'word-to-pdf'].includes(config.kind);
     getElement('pdfConverterOutputFormatField').hidden = config.kind !== 'pdf-to-excel';
+    getElement('pdfConverterWordModeField').hidden = config.kind !== 'pdf-to-word';
+    const wordMode = getElement('pdfConverterWordMode');
+    const wordModeNote = getElement('pdfConverterWordModeNote');
+    if (wordMode) wordMode.value = 'editable';
+    if (wordMode && wordModeNote) {
+      wordMode.onchange = () => {
+        wordModeNote.textContent = wordMode.value === 'visual'
+          ? 'Renders up to 50 pages at 300 DPI into matching-size Word pages. This preserves logos, watermarks, colors, and layout; page content is not editable.'
+          : 'Rebuilds selectable text and tables, embeds supported raster images, and retains text colors. Use Exact Visual Layout for complex graphics.';
+      };
+      wordMode.onchange();
+    }
     getElement('pdfConverterSettingsNote').textContent = config.kind === 'pdf-to-pptx'
       ? 'Each PDF page is rasterized into a full-slide image for reliable visual fidelity.'
-      : config.kind === 'pdf-to-word' || config.kind === 'pdf-to-excel'
-        ? 'Ready to convert with layout & table preservation. Scanned PDFs need OCR first.'
+      : config.kind === 'pdf-to-word'
+        ? 'Editable mode rebuilds text and tables; Exact Visual Layout also works with scanned PDFs and complex page styling.'
+        : config.kind === 'pdf-to-excel'
+          ? 'Ready to convert with layout & table preservation. Scanned PDFs need OCR first.'
         : 'Conversion happens locally. Inspect the exported file before relying on it.';
     getElement('pdfConverterRunButton').disabled = true;
     getElement('pdfConverterRunButton').onclick = convert;

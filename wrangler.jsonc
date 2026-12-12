@@ -1,13 +1,19 @@
 {
   "keep_vars":true,
   "$schema": "./.vscode/wrangler-config-schema-4.171.1.json",
-	"name": "studiobox-site1",
+	"name": "bold-dream-0db0",
 	"main": "./src/index.js",
 	"compatibility_date": "2026-12-01",
 	"vars": {
 		"FIREBASE_API_KEY": "AIzaSyAfUm6qlm6oGR-VaT1BEcFZFe-eKiNIUSE",
 		"FIREBASE_PROJECT_ID": "studiobox-ea9e8"
 	},
+	"kv_namespaces": [
+		{
+			"binding": "STUDIOBOX_KV",
+			"id": "0a2270da7f3c48efb28cfb3af0d5590a"
+		}
+	],
 	"routes": [
 		{ "pattern": "studiobox.in/api/*", "zone_name": "studiobox.in" },
 		{ "pattern": "www.studiobox.in/api/*", "zone_name": "studiobox.in" }

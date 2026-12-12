@@ -14,6 +14,18 @@ window.StudioBoxConfig = Object.freeze({
   }
 });
 
+(function ensureAdsLoaded() {
+  const configScript = document.currentScript;
+  if (!configScript?.src) return;
+  const alreadyIncluded = Array.from(document.scripts)
+    .some(script => new URL(script.src, document.baseURI).pathname.endsWith('/ads.js'));
+  if (alreadyIncluded) return;
+  const adsScript = document.createElement('script');
+  adsScript.src = new URL('ads.js?v=ads-safe-4', configScript.src).href;
+  adsScript.async = true;
+  document.head.appendChild(adsScript);
+})();
+
 document.addEventListener('DOMContentLoaded', () => {
   const content = document.querySelector('main.content');
   const title = content?.querySelector('h1');
